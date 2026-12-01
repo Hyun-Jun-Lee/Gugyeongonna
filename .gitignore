@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Web application
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.DS_Store
+test-results/
+playwright-report/
+
+# Local source asset archives; runtime assets live in public/assets
+/kenny_asset/
+/kenney_blocky-characters_20/
