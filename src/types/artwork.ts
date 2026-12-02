@@ -2,6 +2,8 @@ export type Artwork = {
   id: string;
   slotId: string;
   title: string;
+  artist: string;
+  year: string;
   description: string;
   medium: string;
   originalSrc: string;

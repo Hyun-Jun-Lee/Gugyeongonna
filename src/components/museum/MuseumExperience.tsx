@@ -127,7 +127,7 @@ export default function MuseumExperience() {
     helpButton.current?.focus();
   }
   return (
-    <main className="museum-shell">
+    <main className={`museum-shell${started ? " is-walking" : ""}${viewingId || selected ? " is-viewing" : ""}`}>
       <div className="scene">
         <SceneError>
           <Canvas

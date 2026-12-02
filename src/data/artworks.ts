@@ -78,6 +78,8 @@ export const artworks: Artwork[] = studies.map(
       id,
       slotId,
       title,
+      artist: "구경온나 · 샘플 작품",
+      year: "2026",
       description,
       width,
       height,

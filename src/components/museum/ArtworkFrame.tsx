@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { TextureLoader, SRGBColorSpace, Texture } from "three";
 import type { Artwork } from "@/types/artwork";
+import { WallLabel } from "./WallLabel";
 import { fitArtwork, type ExhibitSlot } from "@/config/exhibits";
 export function ArtworkFrame({
   artwork,
@@ -70,10 +71,8 @@ export function ArtworkFrame({
           <meshBasicMaterial color="#776c54" />
         </mesh>
       )}
-      <mesh position={[0, -height / 2 - 0.24, 0.04]}>
-        <boxGeometry args={[0.44, 0.1, 0.03]} />
-        <meshStandardMaterial color="#dfd2b5" />
-      </mesh>
+      <WallLabel position={[0, -height / 2 - 0.32, 0.08]} width={1.12} height={0.4}
+        lines={[`${artwork.id}  ${artwork.title}`, `${artwork.artist} · ${artwork.year}`, "디지털 일러스트"]} />
     </group>
   );
 }

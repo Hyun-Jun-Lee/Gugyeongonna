@@ -800,3 +800,36 @@ kbd {
     padding: 20px;
   }
 }
+
+/* Once walking, leave the exhibition itself as the primary interface. */
+.is-walking .location-card {
+  padding: 10px 14px;
+  min-width: 0;
+  background: #f5f0dfd9;
+  box-shadow: none;
+}
+.is-walking .location-card > .eyebrow,
+.is-walking .location-card h1,
+.is-walking .location-card > p,
+.is-walking .key-guide {
+  display: none;
+}
+.is-walking .location-status { border: 0; padding: 0; }
+.is-walking .bottom-bar {
+  left: auto;
+  right: 16px;
+  bottom: 12px;
+  min-height: 0;
+  padding: 8px 12px;
+  border: 1px solid #dfd3bc;
+  background: #f5efdfd9;
+}
+.is-viewing .map-card { visibility: hidden; }
+.is-viewing .location-card,
+.is-viewing .touch-controls { visibility: hidden; }
+@media (max-width: 600px) {
+  .is-walking .bottom-bar { right: 10px; bottom: 8px; padding: 6px 8px; }
+}
+@media (min-width: 900px) {
+  .is-viewing .interaction-card { bottom: 24px; }
+}

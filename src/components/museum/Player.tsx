@@ -8,6 +8,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { layout } from "@/config/museum-layout";
 import { nearestExhibit, type ExhibitSlot } from "@/config/exhibits";
 import { movePlayer } from "@/config/movement";
+import { cameraClearance } from "@/config/camera";
 export type Controls = {
   keys: Set<string>;
   paused: boolean;
@@ -120,17 +121,11 @@ export function Player({
       desired.set(slot.side * 0.4, slot.position[1] + 0.15, slot.position[2]);
     }
     direction.subVectors(desired, target);
-    const distance = direction.length();
     direction.normalize();
-    ray.set(target, direction);
-    ray.far = distance;
     if (colliders.current) {
       colliders.current.updateWorldMatrix(true, true);
-      const hit = ray.intersectObjects(colliders.current.children, true)[0];
-      if (hit)
-        desired
-          .copy(target)
-          .addScaledVector(direction, Math.max(0.25, hit.distance - 0.25));
+      const distance = cameraClearance(target, desired, colliders.current.children, ray);
+      desired.copy(target).addScaledVector(direction, distance);
     }
     // Apply collision-safe camera directly; easing can briefly pass through a wall.
     model.scene.visible = !input.viewing && desired.distanceTo(target) >= 1.8;

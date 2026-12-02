@@ -22,6 +22,7 @@ const position = () => marker.getAttribute("style");
 try {
   await page.goto("http://localhost:3000");
   await page.getByRole("button", { name: "산책 시작하기" }).click();
+  await expect(page.locator(".key-guide")).not.toBeVisible();
   await page.keyboard.press("e");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   if (originals.length)
@@ -46,6 +47,7 @@ try {
   await expect(
     page.getByRole("button", { name: "산책 시점으로" }),
   ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".map-card")).not.toBeVisible();
   const stopped = await position();
   await page.keyboard.down("d");
   await page.waitForTimeout(300);

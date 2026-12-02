@@ -2,7 +2,10 @@ import { layout } from "./museum-layout.ts";
 export type Position = { x: number; z: number };
 const margin = layout.playerRadius + layout.wallThickness / 2;
 function canStand(x: number, z: number) {
+  const bench = layout.bench;
   return (
+    !(Math.abs(x - bench.x) < bench.width / 2 + layout.playerRadius &&
+      Math.abs(z - bench.z) < bench.depth / 2 + layout.playerRadius) &&
     Math.abs(x) <= layout.halfWidth - margin &&
     z >= -layout.length + margin &&
     z <= layout.courtyardEnd - margin &&

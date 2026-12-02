@@ -73,7 +73,7 @@ export function ArtworkDetail({
       <section className="detail-copy">
         <span className="eyebrow">WOODLAND STUDIES · {artwork.id} / 10</span>
         <h2 id="artwork-title">{artwork.title}</h2>
-        <p className="artwork-medium">{artwork.medium}</p>
+        <p className="artwork-medium">{artwork.artist} · {artwork.year}<br />{artwork.medium}</p>
         <span className="detail-divider" />
         <p id="artwork-description">{artwork.description}</p>
         <p className="collection-note">
