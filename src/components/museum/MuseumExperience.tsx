@@ -4,6 +4,8 @@ import { Suspense, Component, useCallback, useEffect, useLayoutEffect, useRef, u
 import { Group } from "three";
 import { SettingsDialog } from "./SettingsDialog";
 import { useMuseumSettings } from "./useMuseumSettings";
+import { useMuseumAppearance } from "./useMuseumAppearance";
+import { SpaceEditor } from "./SpaceEditor";
 import { Environment } from "./Environment";
 import { Player, type Controls } from "./Player";
 import { GalleryCamera } from "./GalleryCamera";
@@ -29,10 +31,17 @@ class SceneError extends Component<{ children: ReactNode }, { failed: boolean }>
 const guideKey = "gugyeongonna:isometric-guide:v1";
 export default function MuseumExperience() {
   const preferences = useMuseumSettings();
+  const appearance = useMuseumAppearance();
+  const editing = appearance.draft !== null;
+  const [floorFailed, setFloorFailed] = useState(false);
+  const [floorRetry, setFloorRetry] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [introductionOpen, setIntroductionOpen] = useState(false);
   const controls = useRef<Controls>({ keys: new Set(), paused: true, position: { ...layout.spawn }, route: [], targetExhibit: null });
   const view = useRef(defaultView());
+  const savedView = useRef(defaultView());
+  const spaceButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const scene = useRef<Group>(null);
   const [ready, setReady] = useState(false);
   const [help, setHelp] = useState(false);
@@ -48,7 +57,23 @@ export default function MuseumExperience() {
   const index = useRef<HTMLDetailsElement>(null);
   const detailButton = useRef<HTMLButtonElement>(null);
   const introductionButton = useRef<HTMLButtonElement>(null);
-  const enabled = ready && !help && !settingsOpen && !selected && !introductionOpen;
+  const enabled = ready && !help && !settingsOpen && !selected && !introductionOpen && !editing;
+  useLayoutEffect(() => {
+    // Restore focus after the header becomes visible again.
+    if (wasEditing.current && !editing) spaceButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  function openSpaceEditor() {
+    if (!enabled || !appearance.ready) return;
+    if (index.current) index.current.open = false;
+    savedView.current = { ...view.current };
+    view.current = defaultView();
+    appearance.open();
+  }
+  function closeSpaceEditor() {
+    view.current = { ...savedView.current };
+    appearance.close();
+  }
   const openIntroduction = useCallback(() => {
     if (!enabled) return;
     introductionButton.current?.focus();
@@ -116,7 +141,7 @@ export default function MuseumExperience() {
     controls.current.route = route; controls.current.targetExhibit = slotId;
     setTravelId(slotId); setNotice(""); shell.current?.focus();
   }
-  return <main ref={shell} tabIndex={-1} aria-busy={!ready} className="museum-shell gallery-shell">
+  return <main ref={shell} tabIndex={-1} aria-busy={!ready} className={`museum-shell gallery-shell${editing ? " space-editing" : ""}`}>
     <header className="gallery-header">
       <div className="gallery-brand">
         <span className="gallery-mark" aria-hidden="true"><i /><i /><i /><i /></span>
@@ -134,6 +159,7 @@ export default function MuseumExperience() {
         </details>
         <button disabled={!ready} onClick={() => setHelp(true)}>안내</button>
         <button disabled={!ready} onClick={() => setSettingsOpen(true)}>설정</button>
+        <button ref={spaceButton} disabled={!ready || !appearance.ready} onClick={openSpaceEditor}>공간 수정</button>
       </nav>
     </header>
     <div className="scene" aria-label="클릭해서 걷는 3D 전시실">
@@ -142,7 +168,8 @@ export default function MuseumExperience() {
           gl={{ antialias: false }} fallback={<div className="scene-error">이 브라우저에서는 3D 관람을 지원하지 않습니다.</div>}>
           <GalleryCamera view={view} />
           <Suspense fallback={null}>
-            <Environment scene={scene} controls={controls} activeId={travelId ?? nearestId} museumName={preferences.settings.museumName} />
+            <Environment scene={scene} controls={controls} activeId={travelId ?? nearestId} museumName={preferences.settings.museumName}
+              appearance={appearance.appearance} floorRetry={floorRetry} onFloorError={setFloorFailed} />
             {preferences.loaded && <Player controls={controls} scene={scene} view={view} enabled={!!enabled}
               gltf={preferences.loaded.gltf} nickname={preferences.settings.nickname}
               onReady={onReady} onNearest={setNearestId} onTravel={setTravelId} onNotice={setNotice} onIntroduction={openIntroduction} />}
@@ -150,6 +177,8 @@ export default function MuseumExperience() {
         </Canvas>
       </SceneError>
     </div>
+    {editing && <div className="space-preview-caption" aria-hidden="true"><span>LIVE PREVIEW</span><strong>{preferences.settings.museumName}</strong><small>저장 전 미리보기</small></div>}
+    {floorFailed && !editing && <div className="floor-notice" role="status">바닥 질감을 불러오지 못해 단색으로 표시합니다. <button onClick={() => setFloorRetry(value => value + 1)}>다시 불러오기</button></div>}
     {!ready && <div className="scene-loading" role="status">
       {preferences.error ? <>캐릭터를 불러오지 못했어요. <button onClick={() => preferences.retry()}>다시 시도</button></> : "작은 전시실을 준비하고 있어요…"}
     </div>}
@@ -164,12 +193,15 @@ export default function MuseumExperience() {
         <p>열 점의 그림과 함께하는 조용한 산책</p></div>
       <div className="gallery-instructions"><p role="status">{notice || (travelling ? travelling.title + " 앞으로 이동 중…" : "바닥을 클릭해 걷고, 작품 앞에서 잠시 머물러 보세요.")}</p><span>휠 · 두 손가락으로 확대 &nbsp; / &nbsp; 확대 후 드래그로 둘러보기</span></div>
     </footer>
-    {nearby && !travelId && ready && !help && !settingsOpen && <section className="interaction-card" aria-label="가까운 작품">
+    {nearby && !travelId && ready && !help && !settingsOpen && !editing && <section className="interaction-card" aria-label="가까운 작품">
       <div className="interaction-caption"><span className="eyebrow">작품 {nearby.id} / 10</span><h2>{nearby.title}</h2></div>
       <button ref={detailButton} className="detail-action" onClick={openDetail}><kbd>E</kbd> 자세히 보기 <span aria-hidden="true">↗</span></button>
     </section>}
     {settingsOpen && <SettingsDialog settings={preferences.settings} pending={preferences.pending} onSave={preferences.save}
       onClose={() => { preferences.cancel(); setSettingsOpen(false); }} />}
+    {appearance.draft && <SpaceEditor draft={appearance.draft} sessionOnly={appearance.sessionOnly} floorFailed={floorFailed}
+      onRetryFloor={() => setFloorRetry(value => value + 1)} onEdit={appearance.edit}
+      onSave={() => { if (appearance.save()) closeSpaceEditor(); }} onClose={closeSpaceEditor} />}
     <dialog ref={dialog} aria-labelledby="guide-title" className="help-dialog" onCancel={e => { e.preventDefault(); closeHelp(); }}>
       <span className="eyebrow">A SMALL GUIDE</span><h2 id="guide-title">작은 박물관을 거닐어 보세요</h2>
       <p><strong>바닥을 클릭하거나 탭</strong>하면 캐릭터가 그곳까지 걸어갑니다. 벽과 벤치는 알아서 피해 갑니다.</p>

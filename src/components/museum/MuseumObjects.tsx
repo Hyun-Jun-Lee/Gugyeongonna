@@ -1,5 +1,7 @@
 "use client";
 import type { Obstacle } from "@/config/museum-layout";
+import type { SculptureType } from "@/config/museum-appearance";
+import type { FurniturePalette } from "@/config/appearance-palette";
 import { WallLabel } from "./WallLabel";
 
 type Triple = [number, number, number];
@@ -9,12 +11,12 @@ function Box({ position, size, color }: { position: Triple; size: Triple; color:
   </mesh>;
 }
 
-function SpecimenCase({ obstacle: o }: { obstacle: Obstacle }) {
+function SpecimenCase({ obstacle: o, palette }: { obstacle: Obstacle; palette: FurniturePalette }) {
   const glassBottom = 0.76, glassHeight = o.height - glassBottom;
   return <group position={[o.x, 0, o.z]}>
-    <Box position={[0, 0.08, 0]} size={[o.width - 0.12, 0.16, o.depth - 0.12]} color="#4b5747" />
-    <Box position={[0, 0.41, 0]} size={[o.width, 0.66, o.depth]} color="#b2a489" />
-    <Box position={[0, 0.75, 0]} size={[o.width - 0.08, 0.06, o.depth - 0.08]} color="#f0e7d0" />
+    <Box position={[0, 0.08, 0]} size={[o.width - 0.12, 0.16, o.depth - 0.12]} color={palette.caseBase} />
+    <Box position={[0, 0.41, 0]} size={[o.width, 0.66, o.depth]} color={palette.caseBody} />
+    <Box position={[0, 0.75, 0]} size={[o.width - 0.08, 0.06, o.depth - 0.08]} color={palette.caseTop} />
     {/* Simple tinted glass keeps the pixel scene legible without refraction. */}
     <mesh position={[0, glassBottom + glassHeight / 2, 0]}>
       <boxGeometry args={[o.width - 0.04, glassHeight, o.depth - 0.04]} />
@@ -22,11 +24,11 @@ function SpecimenCase({ obstacle: o }: { obstacle: Obstacle }) {
     </mesh>
     {[-1, 1].map(x => [-1, 1].map(z => <Box key={`${x}-${z}`}
       position={[x * (o.width / 2 - 0.025), glassBottom + glassHeight / 2, z * (o.depth / 2 - 0.025)]}
-      size={[0.035, glassHeight, 0.035]} color="#637567" />))}
+      size={[0.035, glassHeight, 0.035]} color={palette.caseFrame} />))}
     {[glassBottom, o.height].map(y => <group key={y}>
       {[-1, 1].map(side => <group key={side}>
-        <Box position={[side * (o.width / 2 - 0.025), y, 0]} size={[0.035, 0.035, o.depth]} color="#637567" />
-        <Box position={[0, y, side * (o.depth / 2 - 0.025)]} size={[o.width, 0.035, 0.035]} color="#637567" />
+        <Box position={[side * (o.width / 2 - 0.025), y, 0]} size={[0.035, 0.035, o.depth]} color={palette.caseFrame} />
+        <Box position={[0, y, side * (o.depth / 2 - 0.025)]} size={[o.width, 0.035, 0.035]} color={palette.caseFrame} />
       </group>)}
     </group>)}
     {/* Pressed leaf on an archival card. */}
@@ -65,10 +67,13 @@ function SpecimenCase({ obstacle: o }: { obstacle: Obstacle }) {
   </group>;
 }
 
-function Sculpture({ obstacle: o }: { obstacle: Obstacle }) {
-  return <group position={[o.x, 0, o.z]}>
-    <Box position={[0, o.height / 2, 0]} size={[o.width, o.height, o.depth]} color="#d3d0c3" />
-    {o.id === "bird-plinth" ? <group position={[0, o.height, 0]} rotation={[0, 0.5, 0]}>
+function Sculpture({ obstacle: o, palette, sculpture }: { obstacle: Obstacle; palette: FurniturePalette; sculpture: SculptureType }) {
+  // A ring fits the original large plinth; smaller plinths get a scaled model.
+  const scale = sculpture === "ring" ? Math.min(1, o.width / 1.1, o.depth / 1.1) : 1;
+  return <group position={[o.x, 0, o.z]} name={`sculpture-${o.id}`} userData={{ sculptureType: sculpture }}>
+    <Box position={[0, o.height / 2, 0]} size={[o.width, o.height, o.depth]} color={palette.plinth} />
+    <group position={[0, o.height, 0]} scale={scale}>
+    {sculpture === "bird" ? <group rotation={[0, 0.5, 0]}>
       {[-0.08, 0.08].map(x => <Box key={x} position={[x, 0.07, 0]} size={[0.025, 0.14, 0.025]} color="#857249" />)}
       <mesh position={[0, 0.27, 0]} scale={[0.9, 1, 1.35]} castShadow>
         <dodecahedronGeometry args={[0.2, 0]} /><meshStandardMaterial color="#708770" roughness={0.9} />
@@ -77,33 +82,34 @@ function Sculpture({ obstacle: o }: { obstacle: Obstacle }) {
       <mesh position={[0, 0.43, 0.33]} rotation={[Math.PI / 2, 0, 0]}><coneGeometry args={[0.055, 0.16, 4]} /><meshStandardMaterial color="#c2a15d" /></mesh>
       {[-0.12, 0.12].map(x => <mesh key={x} position={[x, 0.46, 0.22]}><boxGeometry args={[0.025, 0.025, 0.025]} /><meshBasicMaterial color="#354237" /></mesh>)}
       <mesh position={[0, 0.3, -0.25]} rotation={[-0.5, 0, 0]} castShadow><coneGeometry args={[0.14, 0.32, 4]} /><meshStandardMaterial color="#536e59" /></mesh>
-    </group> : o.id === "vase-plinth" ? <group position={[0, o.height, 0]}>
+    </group> : sculpture === "vase" ? <group>
       <mesh position={[0, 0.23, 0]} castShadow><cylinderGeometry args={[0.15, 0.23, 0.46, 8]} /><meshStandardMaterial color="#ba825e" roughness={0.85} /></mesh>
       <mesh position={[0, 0.49, 0]} castShadow><cylinderGeometry args={[0.17, 0.13, 0.13, 8]} /><meshStandardMaterial color="#cc9b70" roughness={0.85} /></mesh>
       <mesh position={[0, 0.56, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.135, 0.035, 4, 8]} /><meshStandardMaterial color="#d1a47c" /></mesh>
       <mesh position={[0, 0.55, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.115, 8]} /><meshStandardMaterial color="#655044" /></mesh>
-    </group> : <mesh position={[0, o.height + 0.53, 0]} rotation={[0.2, Math.PI / 4, 0.2]} castShadow>
+    </group> : <mesh position={[0, 0.53, 0]} rotation={[0.2, Math.PI / 4, 0.2]} castShadow>
       <torusGeometry args={[0.43, 0.14, 4, 8]} /><meshStandardMaterial color="#a58c59" roughness={0.55} metalness={0.25} />
     </mesh>}
+    </group>
     <WallLabel position={[0, o.height * 0.55, o.depth / 2 + 0.006]} width={o.width * 0.75} height={0.16}
-      lines={[o.id === "bird-plinth" ? "작은 숲새" : o.id === "vase-plinth" ? "흙의 그릇" : "이어지는 숲"]} />
+      lines={[sculpture === "bird" ? "작은 숲새" : sculpture === "vase" ? "흙의 그릇" : "이어지는 숲"]} />
   </group>;
 }
 
-function ExhibitionLectern({ obstacle: o }: { obstacle: Obstacle }) {
+function ExhibitionLectern({ obstacle: o, palette }: { obstacle: Obstacle; palette: FurniturePalette }) {
   return <group position={[o.x, 0, o.z]} userData={{ action: "exhibition-intro" }}>
-    <Box position={[0, 0.045, 0]} size={[0.65, 0.09, 0.55]} color="#4b5747" />
-    <Box position={[0, 0.48, 0]} size={[0.13, 0.88, 0.13]} color="#6a775b" />
+    <Box position={[0, 0.045, 0]} size={[0.65, 0.09, 0.55]} color={palette.caseBase} />
+    <Box position={[0, 0.48, 0]} size={[0.13, 0.88, 0.13]} color={palette.lecternPost} />
     <group position={[0, 0.96, 0]} rotation={[0.28, 0, 0]}>
-      <Box position={[0, 0, 0]} size={[o.width, 0.08, o.depth]} color="#56664c" />
+      <Box position={[0, 0, 0]} size={[o.width, 0.08, o.depth]} color={palette.lecternTop} />
       <WallLabel position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} width={0.84} height={0.66}
         lines={["숲에서 가져온", "작은 기록들", "전시 소개 ↗"]} />
     </group>
   </group>;
 }
 
-export function MuseumObject({ obstacle }: { obstacle: Obstacle }) {
-  if (obstacle.kind === "display-case") return <SpecimenCase obstacle={obstacle} />;
-  if (obstacle.kind === "lectern") return <ExhibitionLectern obstacle={obstacle} />;
-  return <Sculpture obstacle={obstacle} />;
+export function MuseumObject({ obstacle, palette, sculpture = "ring" }: { obstacle: Obstacle; palette: FurniturePalette; sculpture?: SculptureType }) {
+  if (obstacle.kind === "display-case") return <SpecimenCase obstacle={obstacle} palette={palette} />;
+  if (obstacle.kind === "lectern") return <ExhibitionLectern obstacle={obstacle} palette={palette} />;
+  return <Sculpture obstacle={obstacle} palette={palette} sculpture={sculpture} />;
 }
