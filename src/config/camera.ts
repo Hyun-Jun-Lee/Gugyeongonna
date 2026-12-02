@@ -1,5 +1,23 @@
 import { Raycaster, Vector3, type Object3D } from "three";
 
+export const initialOrbit = { yaw: 0, pitch: Math.atan2(1.8, 4.2) };
+export const orbitRadius = Math.hypot(1.8, 4.2);
+
+export function rotateOrbit(orbit: { yaw: number; pitch: number }, dx: number, dy: number) {
+  return {
+    yaw: (orbit.yaw - dx * 0.005) % (Math.PI * 2),
+    pitch: Math.max(0.12, Math.min(1.1, orbit.pitch + dy * 0.005)),
+  };
+}
+
+/** Map screen-forward movement onto the ground, independent of camera pitch. */
+export function cameraRelativeMovement(x: number, z: number, yaw: number) {
+  return {
+    x: x * Math.cos(yaw) + z * Math.sin(yaw),
+    z: -x * Math.sin(yaw) + z * Math.cos(yaw),
+  };
+}
+
 /** Probe the center and edges so narrow doorposts cannot cover the near plane. */
 export function cameraClearance(target: Vector3, desired: Vector3, obstacles: Object3D[], ray: Raycaster) {
   const direction = desired.clone().sub(target);

@@ -21,8 +21,7 @@ const marker = page.locator(".map-player");
 const position = () => marker.getAttribute("style");
 try {
   await page.goto("http://localhost:3000");
-  await page.getByRole("button", { name: "산책 시작하기" }).click();
-  await expect(page.locator(".key-guide")).not.toBeVisible();
+  await page.getByRole("button", { name: "알겠어요" }).click();
   await page.keyboard.press("e");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   if (originals.length)
@@ -124,15 +123,15 @@ try {
     "이미지를 불러오지 못했어요",
   );
   await page.getByRole("button", { name: "작품 상세 닫기" }).click();
-  await page.getByRole("button", { name: "입구로 돌아가기" }).click();
-  await expect(page.getByText("박물관 앞마당", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".museum-shell")).toHaveAttribute("aria-busy", "false");
   await expect(
     page.getByRole("button", { name: "자세히 보기" }),
   ).not.toBeVisible();
   // A missing preview leaves the museum and original detail usable.
   await page.route("**/artworks/01-preview.svg", (route) => route.abort());
   await page.reload();
-  await page.getByRole("button", { name: "산책 시작하기" }).click();
+  await expect(page.locator(".museum-shell")).toHaveAttribute("aria-busy", "false");
   await moveUntil(
     "w",
     async () => parseFloat(await marker.evaluate((e) => e.style.top)) < 64,
@@ -151,7 +150,7 @@ try {
     JSON.stringify({
       errors,
       checks:
-        "distance gate, left/right slots, E/click, view pause, dialog pause, Esc, focus return, portrait mobile, missing original, reset",
+        "distance gate, left/right slots, E/click, view pause, dialog pause, Esc, focus return, portrait mobile, missing original, reload",
       originals: originals.length,
     }),
   );

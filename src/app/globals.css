@@ -43,6 +43,9 @@ button:disabled {
   min-height: 420px;
   isolation: isolate;
 }
+.museum-shell:focus {
+  outline: none;
+}
 .scene {
   position: absolute;
   inset: 0;
@@ -65,67 +68,6 @@ button:disabled {
     rgba(26, 29, 21, 0.35)
   );
 }
-.topbar {
-  height: 100px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 42px;
-}
-.brand {
-  text-decoration: none;
-  color: #f9f4e5;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-shadow: 0 2px 6px #3335;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -1px;
-}
-.brand-mark {
-  border: 1px solid #f5efdd88;
-  padding: 6px 9px;
-  font-size: 25px;
-  line-height: 1;
-}
-.brand small {
-  display: block;
-  font:
-    9px Arial,
-    sans-serif;
-  letter-spacing: 2.4px;
-  margin-top: 6px;
-}
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
-.edition {
-  font-size: 12px;
-  color: #fff6e2;
-  text-shadow: 0 1px 3px #444;
-}
-.icon-button {
-  background: #f5f0dfec;
-  border: 1px solid #d8cdb4;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  font-size: 17px;
-  color: #625740;
-}
-.location-card {
-  position: absolute;
-  left: 42px;
-  top: 125px;
-  padding: 24px 25px;
-  background: #f5f0dfeb;
-  border: 1px solid #fff7e4;
-  box-shadow: 4px 4px 0 #4b463820;
-  min-width: 244px;
-}
 .eyebrow {
   font:
     9px Arial,
@@ -133,48 +75,20 @@ button:disabled {
   letter-spacing: 2px;
   color: #847253;
 }
-.location-card h1 {
-  font-size: 25px;
-  font-weight: 500;
-  letter-spacing: -1px;
-  margin: 12px 0 8px;
-}
-.location-card p {
-  font-size: 12px;
-  color: #7c7666;
-  margin: 0 0 22px;
-}
-.location-status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  border-top: 1px solid var(--line);
-  padding-top: 13px;
-}
-.status-dot {
-  width: 5px;
-  height: 5px;
-  background: #748162;
-  border-radius: 50%;
-}
 .map-card {
   position: absolute;
   right: 42px;
-  top: 125px;
+  top: 24px;
   width: 118px;
   background: #f5f0dfdf;
   border: 1px solid #fff7e4;
   padding: 14px;
 }
 .map-title {
-  font-size: 10px;
-  display: flex;
-  justify-content: space-between;
-}
-.map-title span {
-  font: 9px Arial;
-  color: #968971;
+  font-size: 12px;
+  font-weight: 500;
+  margin: 0;
+  text-align: center;
 }
 .mini-map {
   position: relative;
@@ -216,29 +130,6 @@ button:disabled {
   transform: translate(-50%, -50%);
   box-shadow: 0 0 0 3px #89634022;
 }
-.welcome {
-  position: absolute;
-  left: 42px;
-  bottom: 115px;
-  width: 345px;
-  background: #f6f1e3f2;
-  padding: 30px;
-  border: 1px solid #fff9e9;
-  box-shadow: 5px 5px 0 #42372125;
-}
-.welcome h2 {
-  font-size: 30px;
-  font-weight: 400;
-  line-height: 1.5;
-  letter-spacing: -1.2px;
-  margin: 18px 0 12px;
-}
-.welcome p {
-  font-size: 12px;
-  line-height: 1.8;
-  color: #817762;
-  margin-bottom: 22px;
-}
 .primary-button {
   width: 100%;
   background: #5f674d;
@@ -256,34 +147,6 @@ button:disabled {
 .primary-button:hover {
   background: #70795b;
 }
-.welcome small {
-  display: block;
-  text-align: center;
-  font-size: 9px;
-  color: #978a70;
-  margin-top: 16px;
-}
-.bottom-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  min-height: 68px;
-  background: #f5efdfed;
-  border-top: 1px solid #fff9e8;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 42px;
-  gap: 16px;
-}
-.key-guide {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: #8a7d65;
-}
 kbd {
   background: #eee6d5;
   border: 1px solid #c8bda6;
@@ -294,41 +157,6 @@ kbd {
   padding-top: 4px;
   font: 10px monospace;
   color: #61553f;
-}
-.key-guide span {
-  margin-left: 6px;
-}
-.key-guide i {
-  height: 14px;
-  width: 1px;
-  background: #d3c6ad;
-  margin: 0 14px;
-}
-.footer-actions {
-  display: flex;
-  gap: 22px;
-}
-.footer-actions button {
-  background: none;
-  border: 0;
-  color: #76694e;
-  font-size: 11px;
-  padding: 6px 0;
-}
-.walk-hint {
-  position: absolute;
-  bottom: 93px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 18px;
-  background: #2e3128b8;
-  color: #f3ecd8;
-  font-size: 11px;
-  white-space: nowrap;
-  border: 1px solid #f7efdb22;
-}
-.touch-controls {
-  display: none;
 }
 .help-dialog {
   width: 370px;
@@ -381,44 +209,14 @@ kbd {
   font-size: 14px;
 }
 @media (max-width: 700px) {
-  .topbar {
-    height: 76px;
-    padding: 0 20px;
-  }
-  .brand {
-    font-size: 19px;
-  }
-  .brand-mark {
-    font-size: 21px;
-  }
-  .edition {
-    display: none;
-  }
-  .location-card {
-    top: 92px;
-    left: 20px;
-    padding: 15px 18px;
-    min-width: 0;
-  }
-  .location-card h1 {
-    font-size: 20px;
-    margin: 8px 0;
-  }
-  .location-card p {
-    display: none;
-  }
-  .location-status {
-    margin-top: 12px;
-    padding-top: 9px;
-  }
   .eyebrow {
     font-size: 7px;
     letter-spacing: 1.5px;
   }
   .map-card {
     right: 20px;
-    top: 92px;
-    width: 83px;
+    top: 20px;
+    width: 100px;
     padding: 10px;
   }
   .mini-map {
@@ -427,95 +225,15 @@ kbd {
   .map-room {
     inset: 5px 6px 27px;
   }
-  .welcome {
-    left: 20px;
-    bottom: 100px;
-    width: calc(100% - 40px);
-    max-width: 345px;
-    padding: 24px;
-  }
-  .welcome h2 {
-    font-size: 25px;
-    margin-top: 12px;
-  }
-  .bottom-bar {
-    min-height: 70px;
-    padding: 12px 20px;
-  }
-  .key-guide {
-    display: none;
-  }
-  .footer-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .touch-controls {
-    display: grid;
-    position: absolute;
-    bottom: 106px;
-    left: 22px;
-    grid-template-columns: repeat(3, 44px);
-    grid-template-rows: repeat(2, 44px);
-    gap: 5px;
-    touch-action: none;
-  }
-  .touch-controls button {
-    touch-action: none;
-    user-select: none;
-    background: #f5eddbd9;
-    color: #62543b;
-    border: 1px solid #d3c1a0;
-    box-shadow: 0 3px 0 #3e342a66;
-    font-size: 18px;
-  }
-  .touch-controls button:first-child {
-    grid-column: 2;
-  }
-  .touch-controls button:nth-child(2) {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .touch-controls button:nth-child(3) {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .touch-controls button:nth-child(4) {
-    grid-column: 3;
-    grid-row: 2;
-  }
-  .walk-hint {
-    bottom: 221px;
-    font-size: 10px;
-  }
   .museum-shell {
     min-height: 360px;
-  }
-}
-@media (max-height: 620px) and (min-width: 701px) {
-  .location-card {
-    top: 95px;
-    padding: 15px 20px;
-  }
-  .welcome {
-    left: 320px;
-    bottom: 90px;
-    padding: 20px;
-  }
-  .welcome h2 {
-    font-size: 24px;
-  }
-  .welcome p {
-    margin-bottom: 12px;
-  }
-  .map-card {
-    top: 95px;
   }
 }
 
 /* Exhibition interactions */
 .interaction-card {
   position: absolute;
-  bottom: 92px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -708,7 +426,7 @@ kbd {
 }
 @media (max-width: 700px) {
   .interaction-card {
-    bottom: 218px;
+    bottom: 24px;
     width: calc(100% - 40px);
     padding: 12px 14px;
     gap: 10px;
@@ -801,35 +519,15 @@ kbd {
   }
 }
 
-/* Once walking, leave the exhibition itself as the primary interface. */
-.is-walking .location-card {
-  padding: 10px 14px;
-  min-width: 0;
-  background: #f5f0dfd9;
-  box-shadow: none;
-}
-.is-walking .location-card > .eyebrow,
-.is-walking .location-card h1,
-.is-walking .location-card > p,
-.is-walking .key-guide {
-  display: none;
-}
-.is-walking .location-status { border: 0; padding: 0; }
-.is-walking .bottom-bar {
-  left: auto;
-  right: 16px;
-  bottom: 12px;
-  min-height: 0;
-  padding: 8px 12px;
-  border: 1px solid #dfd3bc;
-  background: #f5efdfd9;
-}
+/* The exhibition stays unobstructed while viewing an artwork. */
 .is-viewing .map-card { visibility: hidden; }
-.is-viewing .location-card,
-.is-viewing .touch-controls { visibility: hidden; }
-@media (max-width: 600px) {
-  .is-walking .bottom-bar { right: 10px; bottom: 8px; padding: 6px 8px; }
-}
-@media (min-width: 900px) {
-  .is-viewing .interaction-card { bottom: 24px; }
+
+.scene-loading {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 16px;
+  margin: 0;
 }

@@ -1,34 +1,36 @@
 "use client";
 import { useGLTF, useAnimations } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { MutableRefObject, RefObject } from "react";
-import { Box3, Group, Vector3, Raycaster, Mesh, NearestFilter } from "three";
+import { Box3, Group, Vector2, Vector3, Plane, Raycaster, Mesh, NearestFilter } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { layout } from "@/config/museum-layout";
 import { nearestExhibit, type ExhibitSlot } from "@/config/exhibits";
-import { movePlayer } from "@/config/movement";
-import { cameraClearance } from "@/config/camera";
+import { movePlayer, type Position } from "@/config/movement";
+import { findRoute } from "@/config/navigation";
+import { cameraClearance, cameraRelativeMovement, orbitRadius } from "@/config/camera";
+import { useOrbitCamera } from "./useOrbitCamera";
 export type Controls = {
   keys: Set<string>;
   paused: boolean;
-  reset: number;
   viewing: ExhibitSlot | null;
+  route: Position[];
 };
 export function Player({
   controls,
   colliders,
   marker,
   onReady,
-  onZone,
   onNearest,
+  cameraEnabled,
 }: {
   controls: MutableRefObject<Controls>;
   colliders: RefObject<Group | null>;
   marker: RefObject<HTMLSpanElement | null>;
   onReady: () => void;
-  onZone: (inside: boolean) => void;
   onNearest: (id: string | null) => void;
+  cameraEnabled: boolean;
 }) {
   const gltf = useGLTF("/assets/character/character-a.glb");
   const model = useMemo(() => {
@@ -51,14 +53,29 @@ export function Player({
   }, [gltf.scene]);
   const root = useRef<Group>(null);
   const { actions } = useAnimations(gltf.animations, root);
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const pos = useRef({ ...layout.spawn });
+  const destination = useRef<Mesh>(null);
+  const onGroundClick = useCallback((x: number, y: number) => {
+    if (controls.current.paused) return;
+    const bounds = gl.domElement.getBoundingClientRect();
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2((x - bounds.left) / bounds.width * 2 - 1, 1 - (y - bounds.top) / bounds.height * 2), camera);
+    const point = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
+    if (!point) return;
+    // Never select hidden floor through a wall, ceiling, or bench.
+    ray.far = ray.ray.origin.distanceTo(point) - 0.03;
+    colliders.current?.updateWorldMatrix(true, true);
+    if (colliders.current && ray.intersectObjects(colliders.current.children, true).length) return;
+    const route = findRoute(pos.current, { x: point.x, z: point.z });
+    if (route.length) controls.current.route = route;
+  }, [camera, gl, controls, colliders]);
+  const orbit = useOrbitCamera(cameraEnabled, onGroundClick);
   const state = useRef<{
     animation: string;
-    reset: number;
-    inside: boolean;
     nearest: string | null;
-  }>({ animation: "", reset: 0, inside: false, nearest: null });
+  }>({ animation: "", nearest: null });
   const vectors = useMemo(
     () => ({
       target: new Vector3(),
@@ -77,11 +94,6 @@ export function Player({
   useFrame((_, delta) => {
     const input = controls.current;
     const dt = Math.min(delta, 0.05);
-    if (state.current.reset !== input.reset) {
-      pos.current = { ...layout.spawn };
-      state.current.reset = input.reset;
-      if (root.current) root.current.rotation.y = Math.PI;
-    }
     const x = input.paused
       ? 0
       : Number(input.keys.has("KeyD") || input.keys.has("ArrowRight")) -
@@ -90,10 +102,24 @@ export function Player({
       ? 0
       : Number(input.keys.has("KeyS") || input.keys.has("ArrowDown")) -
         Number(input.keys.has("KeyW") || input.keys.has("ArrowUp"));
-    const next = movePlayer(pos.current, x, z, dt);
+    if (input.paused || x || z) input.route = [];
+    const waypoint = input.route[0];
+    const movement = waypoint
+      ? { x: waypoint.x - pos.current.x, z: waypoint.z - pos.current.z }
+      : cameraRelativeMovement(x, z, orbit.current.yaw);
+    const remaining = Math.hypot(movement.x, movement.z);
+    const travelTime = waypoint ? Math.min(dt, remaining / layout.speed) : dt;
+    const next = movePlayer(pos.current, movement.x, movement.z, travelTime);
+    if (waypoint && Math.hypot(next.x - waypoint.x, next.z - waypoint.z) < 0.001) input.route.shift();
     const moving =
       Math.hypot(next.x - pos.current.x, next.z - pos.current.z) > 0.0001;
+    if (waypoint && remaining > 0.001 && !moving && dt > 0) input.route = [];
     pos.current = next;
+    if (destination.current) {
+      const goal = input.route.at(-1);
+      destination.current.visible = !!goal;
+      if (goal) destination.current.position.set(goal.x, 0.025, goal.z);
+    }
     const nearest = nearestExhibit(next)?.id ?? null;
     if (nearest !== state.current.nearest) {
       state.current.nearest = nearest;
@@ -108,13 +134,19 @@ export function Player({
     if (root.current) {
       root.current.position.set(next.x, 0, next.z);
       if (moving) {
-        const angle = Math.atan2(x, z);
+        const angle = Math.atan2(movement.x, movement.z);
         root.current.rotation.y = angle;
       }
     }
     const { target, desired, direction, ray } = vectors;
     target.set(next.x, 1.2, next.z);
-    desired.set(next.x, 3.0, next.z + 4.2);
+    const { yaw, pitch } = orbit.current;
+    const horizontal = orbitRadius * Math.cos(pitch);
+    desired.set(
+      next.x + horizontal * Math.sin(yaw),
+      target.y + orbitRadius * Math.sin(pitch),
+      next.z + horizontal * Math.cos(yaw),
+    );
     if (input.viewing) {
       const slot = input.viewing;
       target.set(...slot.position);
@@ -135,13 +167,13 @@ export function Player({
       marker.current.style.left = `${50 + (next.x / (layout.halfWidth * 2)) * 76}%`;
       marker.current.style.top = `${8 + ((next.z + layout.length) / (layout.length + layout.courtyardEnd)) * 84}%`;
     }
-    const inside = next.z < 0;
-    if (inside !== state.current.inside) {
-      state.current.inside = inside;
-      onZone(inside);
-    }
   });
   return (
+    <>
+    <mesh ref={destination} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.18, 0.24, 32]} />
+      <meshBasicMaterial color="#edcf88" transparent opacity={0.85} depthWrite={false} />
+    </mesh>
     <group
       ref={root}
       rotation={[0, Math.PI, 0]}
@@ -155,5 +187,6 @@ export function Player({
         <meshBasicMaterial color="#392f26" transparent opacity={0.25} />
       </mesh>
     </group>
+    </>
   );
 }
