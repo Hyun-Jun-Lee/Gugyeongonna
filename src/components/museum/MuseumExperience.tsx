@@ -44,8 +44,10 @@ export default function MuseumExperience() {
     paused: true,
     viewing: null,
     route: [],
+    targetExhibit: null,
   });
   const colliders = useRef<Group>(null);
+  const exhibition = useRef<Group>(null);
   const marker = useRef<HTMLSpanElement>(null);
   const [ready, setReady] = useState(false);
   const [help, setHelp] = useState(false);
@@ -57,6 +59,7 @@ export default function MuseumExperience() {
     artworks.find((artwork) => artwork.slotId === nearestId) ?? null;
   const detailButton = useRef<HTMLButtonElement>(null);
   const onNearest = useCallback((id: string | null) => setNearestId(id), []);
+  const onView = useCallback((id: string) => setViewingId(id), []);
   const closeDetail = useCallback(() => setSelected(null), []);
   const dialog = useRef<HTMLDialogElement>(null);
   const onReady = useCallback(() => {
@@ -75,6 +78,7 @@ export default function MuseumExperience() {
       exhibitSlots.find((slot) => slot.id === viewingId) ?? null;
     controls.current.keys.clear();
     controls.current.route = [];
+    controls.current.targetExhibit = null;
   }, [ready, help, selected, viewingId]);
   useLayoutEffect(() => {
     if (help) dialog.current?.showModal();
@@ -109,6 +113,7 @@ export default function MuseumExperience() {
         e.preventDefault();
         setViewingId(null);
         controls.current.route = [];
+        controls.current.targetExhibit = null;
         return;
       }
       if (accepted.has(e.code) && !controls.current.paused) {
@@ -120,6 +125,7 @@ export default function MuseumExperience() {
     const clear = () => {
       controls.current.keys.clear();
       controls.current.route = [];
+      controls.current.targetExhibit = null;
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -147,7 +153,7 @@ export default function MuseumExperience() {
       <div className="scene">
         <SceneError>
           <Canvas
-            dpr={0.65}
+            dpr={1.5}
             camera={{ fov: 52, near: 0.08, far: 100, position: [0, 3, 8.7] }}
             gl={{ antialias: false }}
             fallback={
@@ -158,6 +164,12 @@ export default function MuseumExperience() {
           >
             <Suspense fallback={null}>
               <Environment colliders={colliders} />
+              <group ref={exhibition}>
+              <ArtworkFrame
+                artwork={artworks[0]}
+                slot={{ ...exhibitSlots[0], position: [2.75, 1.95, 0.08], rotation: 0 }}
+                active={false}
+              />
               {artworks.map((artwork) => {
                 const slot = exhibitSlots.find(
                   (slot) => slot.id === artwork.slotId,
@@ -171,12 +183,15 @@ export default function MuseumExperience() {
                   />
                 );
               })}
+              </group>
               <Player
                 controls={controls}
                 colliders={colliders}
+                exhibition={exhibition}
                 marker={marker}
                 onReady={onReady}
                 onNearest={onNearest}
+                onView={onView}
                 cameraEnabled={ready && !help && !selected && !viewingId}
               />
             </Suspense>
@@ -250,7 +265,9 @@ export default function MuseumExperience() {
         <p>
           앞쪽 문으로 들어가 벽에 걸린 작품을 둘러보세요.
           <br />
-          작품에 다가가 E 또는 자세히 보기를 누르세요.
+          작품을 클릭하면 앞으로 이동해 정면으로 감상합니다.
+          <br />
+          E 또는 자세히 보기로 원본과 설명을 확인하세요.
           <br />
           작품 바라보기를 누르면 정면으로 감상할 수 있습니다.
           <br />

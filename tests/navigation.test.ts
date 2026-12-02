@@ -6,13 +6,13 @@ import { layout } from '../src/config/museum-layout.ts';
 
 test('open floor uses one exact destination; invalid destinations are rejected', () => {
   assert.deepEqual(findRoute({x:0,z:4.5},{x:0,z:-5}), [{x:0,z:-5}]);
-  for (const goal of [{x:0,z:-13.5},{x:10,z:0},{x:3,z:0},{x:0,z:-30}]) {
+  for (const goal of [{x:layout.bench.x,z:layout.bench.z},{x:10,z:0},{x:3,z:0},{x:0,z:-30}]) {
     assert.deepEqual(findRoute(layout.spawn,goal),[]);
   }
 });
 test('routes avoid the bench and pass through the entrance instead of a wall', () => {
   for (const [start, goal] of [
-    [{x:0,z:-11},{x:0,z:-16}],
+    [{x:layout.bench.x,z:layout.bench.z+3},{x:layout.bench.x,z:layout.bench.z-3}],
     [{x:3,z:3},{x:3,z:-3}],
     [{x:-3,z:-3},{x:3,z:3}],
     [{x:0,z:4.5},{x:0,z:-21}],

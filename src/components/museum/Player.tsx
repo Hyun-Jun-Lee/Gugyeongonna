@@ -6,7 +6,7 @@ import type { MutableRefObject, RefObject } from "react";
 import { Box3, Group, Vector2, Vector3, Plane, Raycaster, Mesh, NearestFilter } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { layout } from "@/config/museum-layout";
-import { nearestExhibit, type ExhibitSlot } from "@/config/exhibits";
+import { exhibitSlots, nearestExhibit, type ExhibitSlot } from "@/config/exhibits";
 import { movePlayer, type Position } from "@/config/movement";
 import { findRoute } from "@/config/navigation";
 import { cameraClearance, cameraRelativeMovement, orbitRadius } from "@/config/camera";
@@ -16,20 +16,25 @@ export type Controls = {
   paused: boolean;
   viewing: ExhibitSlot | null;
   route: Position[];
+  targetExhibit: string | null;
 };
 export function Player({
   controls,
   colliders,
+  exhibition,
   marker,
   onReady,
   onNearest,
+  onView,
   cameraEnabled,
 }: {
   controls: MutableRefObject<Controls>;
   colliders: RefObject<Group | null>;
+  exhibition: RefObject<Group | null>;
   marker: RefObject<HTMLSpanElement | null>;
   onReady: () => void;
   onNearest: (id: string | null) => void;
+  onView: (id: string) => void;
   cameraEnabled: boolean;
 }) {
   const gltf = useGLTF("/assets/character/character-a.glb");
@@ -62,6 +67,23 @@ export function Player({
     if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2((x - bounds.left) / bounds.width * 2 - 1, 1 - (y - bounds.top) / bounds.height * 2), camera);
+    colliders.current?.updateWorldMatrix(true, true);
+    exhibition.current?.updateWorldMatrix(true, true);
+    const artHit = exhibition.current && ray.intersectObjects(exhibition.current.children, true)[0];
+    const wallHit = colliders.current && ray.intersectObjects(colliders.current.children, true)[0];
+    if (artHit && (!wallHit || artHit.distance < wallHit.distance)) {
+      let object = artHit.object;
+      while (!object.userData.exhibitSlotId && object.parent) object = object.parent;
+      const slot = exhibitSlots.find(item => item.id === object.userData.exhibitSlotId);
+      if (slot) {
+        const route = findRoute(pos.current, slot.approach);
+        if (route.length) {
+          controls.current.route = route;
+          controls.current.targetExhibit = slot.id;
+        }
+      }
+      return;
+    }
     const point = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
     if (!point) return;
     // Never select hidden floor through a wall, ceiling, or bench.
@@ -69,8 +91,11 @@ export function Player({
     colliders.current?.updateWorldMatrix(true, true);
     if (colliders.current && ray.intersectObjects(colliders.current.children, true).length) return;
     const route = findRoute(pos.current, { x: point.x, z: point.z });
-    if (route.length) controls.current.route = route;
-  }, [camera, gl, controls, colliders]);
+    if (route.length) {
+      controls.current.route = route;
+      controls.current.targetExhibit = null;
+    }
+  }, [camera, gl, controls, colliders, exhibition]);
   const orbit = useOrbitCamera(cameraEnabled, onGroundClick);
   const state = useRef<{
     animation: string;
@@ -102,7 +127,10 @@ export function Player({
       ? 0
       : Number(input.keys.has("KeyS") || input.keys.has("ArrowDown")) -
         Number(input.keys.has("KeyW") || input.keys.has("ArrowUp"));
-    if (input.paused || x || z) input.route = [];
+    if (input.paused || x || z) {
+      input.route = [];
+      input.targetExhibit = null;
+    }
     const waypoint = input.route[0];
     const movement = waypoint
       ? { x: waypoint.x - pos.current.x, z: waypoint.z - pos.current.z }
@@ -113,7 +141,10 @@ export function Player({
     if (waypoint && Math.hypot(next.x - waypoint.x, next.z - waypoint.z) < 0.001) input.route.shift();
     const moving =
       Math.hypot(next.x - pos.current.x, next.z - pos.current.z) > 0.0001;
-    if (waypoint && remaining > 0.001 && !moving && dt > 0) input.route = [];
+    if (waypoint && remaining > 0.001 && !moving && dt > 0) {
+      input.route = [];
+      input.targetExhibit = null;
+    }
     pos.current = next;
     if (destination.current) {
       const goal = input.route.at(-1);
@@ -124,6 +155,14 @@ export function Player({
     if (nearest !== state.current.nearest) {
       state.current.nearest = nearest;
       onNearest(nearest);
+    }
+    if (!input.route.length && input.targetExhibit) {
+      const id = input.targetExhibit;
+      input.targetExhibit = null;
+      if (nearest === id) {
+        input.paused = true;
+        onView(id);
+      }
     }
     const name = moving ? "walk" : "idle";
     if (name !== state.current.animation) {
@@ -139,7 +178,7 @@ export function Player({
       }
     }
     const { target, desired, direction, ray } = vectors;
-    target.set(next.x, 1.2, next.z);
+    target.set(next.x, 1.65, next.z);
     const { yaw, pitch } = orbit.current;
     const horizontal = orbitRadius * Math.cos(pitch);
     desired.set(

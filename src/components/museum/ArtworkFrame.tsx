@@ -41,25 +41,32 @@ export function ArtworkFrame({
   }, [artwork.previewSrc]);
   const { width, height } = fitArtwork(artwork.width, artwork.height);
   return (
-    <group position={slot.position} rotation={[0, slot.rotation, 0]}>
+    <group position={slot.position} rotation={[0, slot.rotation, 0]} userData={{ exhibitSlotId: slot.id }}>
+      <mesh position={[0.015, -0.025, -0.015]}>
+        <planeGeometry args={[width + 0.16, height + 0.16]} />
+        <meshBasicMaterial color="#5b5547" transparent opacity={0.15} depthWrite={false} />
+      </mesh>
       <mesh>
-        <boxGeometry args={[width + 0.22, height + 0.22, 0.12]} />
+        <boxGeometry args={[width + 0.1, height + 0.1, 0.08]} />
         <meshStandardMaterial
-          color={active ? "#b48c49" : "#63462d"}
+          color={active ? "#998568" : "#70634f"}
           roughness={0.85}
         />
       </mesh>
-      <mesh position={[0, 0, 0.065]}>
-        <planeGeometry args={[width + 0.08, height + 0.08]} />
-        <meshBasicMaterial color="#e5d9bf" toneMapped={false} />
+      <mesh position={[0, 0, 0.045]}>
+        <planeGeometry args={[width + 0.04, height + 0.04]} />
+        <meshStandardMaterial color="#f1eee4" roughness={1} />
       </mesh>
       <mesh position={[0, 0, 0.071]}>
         <planeGeometry args={[width, height]} />
         {texture ? (
-          <meshBasicMaterial
+          <meshStandardMaterial
             key={texture.uuid}
             map={texture}
-            toneMapped={false}
+            roughness={1}
+            emissiveMap={texture}
+            emissive="white"
+            emissiveIntensity={0.15}
           />
         ) : (
           <meshBasicMaterial color="#b7ad95" toneMapped={false} />
@@ -71,7 +78,7 @@ export function ArtworkFrame({
           <meshBasicMaterial color="#776c54" />
         </mesh>
       )}
-      <WallLabel position={[0, -height / 2 - 0.32, 0.08]} width={1.12} height={0.4}
+      <WallLabel position={[0, -height / 2 - 0.28, 0.08]} width={1.05} height={0.34}
         lines={[`${artwork.id}  ${artwork.title}`, `${artwork.artist} · ${artwork.year}`, "디지털 일러스트"]} />
     </group>
   );

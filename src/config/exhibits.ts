@@ -11,7 +11,7 @@ export const exhibitSlots: ExhibitSlot[] = ([-1, 1] as const).flatMap((side) =>
   layout.bays.map((z, i) => ({
     id: `${side === -1 ? "left" : "right"}_${String(i + 1).padStart(2, "0")}`,
     side,
-    position: [side * (layout.halfWidth - 0.27), 1.5, z],
+    position: [side * (layout.halfWidth - 0.27), 1.75, z],
     rotation: (-side * Math.PI) / 2,
     approach: { x: side * (layout.halfWidth - 1.2), z },
   })),

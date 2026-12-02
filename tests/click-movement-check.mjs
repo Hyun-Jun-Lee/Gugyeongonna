@@ -18,7 +18,7 @@ try {
   await page.mouse.move(740, 400); await page.mouse.down();
   await page.mouse.move(640, 400, { steps: 8 }); await page.mouse.up();
   // Click visible floor through the open doorway.
-  await page.mouse.click(640, 270);
+  await page.mouse.click(640, 390);
   await expect.poll(top).toBeLessThan(70);
   await page.waitForTimeout(2000);
   const arrived = await position();
@@ -30,7 +30,7 @@ try {
   await page.waitForTimeout(250);
   expect(await position()).toBe(arrived);
   // A new click replaces the destination; Escape stops the new route.
-  await page.mouse.click(640, 300);
+  await page.mouse.click(640, 390);
   await expect.poll(position).not.toBe(arrived);
   await page.mouse.click(840, 600);
   await page.waitForTimeout(250);

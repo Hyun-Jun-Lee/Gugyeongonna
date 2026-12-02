@@ -1,7 +1,7 @@
 import { Raycaster, Vector3, type Object3D } from "three";
 
-export const initialOrbit = { yaw: 0, pitch: Math.atan2(1.8, 4.2) };
-export const orbitRadius = Math.hypot(1.8, 4.2);
+export const initialOrbit = { yaw: 0, pitch: 0.24 };
+export const orbitRadius = 5.8;
 
 export function rotateOrbit(orbit: { yaw: number; pitch: number }, dx: number, dy: number) {
   return {
