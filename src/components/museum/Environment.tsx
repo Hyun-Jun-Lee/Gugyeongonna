@@ -1,139 +1,134 @@
 "use client";
 import { useTexture } from "@react-three/drei";
-import { useEffect, useMemo } from "react";
-import {
-  NearestFilter,
-  RepeatWrapping,
-  SRGBColorSpace,
-  DoubleSide,
-  Object3D,
-} from "three";
-import type { RefObject } from "react";
-import type { Group } from "three";
-import { Entrance, type DoorPhase } from "./Entrance";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { Box3, Group, Material, Mesh, NearestFilter, Raycaster, RepeatWrapping, SRGBColorSpace, Vector3 } from "three";
+import { layout, obstacles, type Obstacle } from "@/config/museum-layout";
+import { artworks } from "@/data/artworks";
+import { exhibitSlots } from "@/config/exhibits";
+import { ArtworkFrame } from "./ArtworkFrame";
 import { WallLabel } from "./WallLabel";
-import { layout } from "@/config/museum-layout";
+import { MuseumObject } from "./MuseumObjects";
+import type { Controls } from "./Player";
+
 type Triple = [number, number, number];
-function Surface({
-  texture,
-  position,
-  size,
-  repeat = [1, 1],
-  rotation = [0, 0, 0],
-  tint = "white",
-}: {
-  texture: string;
-  tint?: string;
-  position: Triple;
-  size: [number, number];
-  repeat?: [number, number];
-  rotation?: Triple;
-}) {
-  const source = useTexture(`/assets/textures/${texture}.png`);
-  const [rx, ry] = repeat;
-  const map = useMemo(() => {
-    const t = source.clone();
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.repeat.set(rx, ry);
-    t.magFilter = NearestFilter;
-    t.colorSpace = SRGBColorSpace;
-    t.needsUpdate = true;
-    return t;
-  }, [source, rx, ry]);
-  useEffect(() => () => map.dispose(), [map]);
-  return (
-    <mesh position={position} rotation={rotation} receiveShadow>
-      <planeGeometry args={size} />
-      <meshStandardMaterial map={map} color={tint} roughness={1} side={DoubleSide} />
-    </mesh>
-  );
-}
-function Beam({
-  position,
-  size,
-  color = "#493426",
-}: {
-  position: Triple;
-  size: Triple;
-  color?: string;
-}) {
-  return (
-    <mesh position={position} castShadow receiveShadow>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={1} />
-    </mesh>
-  );
-}
-function Plain({ position, size, rotation = [0, 0, 0], color = "#e1ded1", opacity = 1 }: {
-  position: Triple; size: [number, number]; rotation?: Triple; color?: string; opacity?: number;
-}) {
-  return <mesh position={position} rotation={rotation}>
-    <planeGeometry args={size} />
-    <meshStandardMaterial color={color} roughness={1} side={DoubleSide} transparent={opacity < 1} opacity={opacity} />
+function Block({ position, size, color = "#e5e2d7" }: { position: Triple; size: Triple; color?: string }) {
+  return <mesh position={position} castShadow receiveShadow>
+    <boxGeometry args={size} /><meshStandardMaterial color={color} roughness={0.92} />
   </mesh>;
 }
-function PictureLight({ side, z }: { side: number; z: number }) {
-  const target = useMemo(() => {
-    const object = new Object3D();
-    object.position.set(side * 3.8, 1.65, z);
-    return object;
-  }, [side, z]);
-  return <>
-    <primitive object={target} />
-    <Beam position={[side * 3.4, 3.4, z]} size={[0.5, 0.04, 0.06]} color="#726d61" />
-    <Beam position={[side * 3.15, 3.35, z]} size={[0.12, 0.12, 0.22]} color="#726d61" />
-    <spotLight position={[side * 2.7, 3.25, z]} target={target} color="#fff6e5"
-      intensity={13} distance={5} angle={0.7} penumbra={1} decay={2} />
-  </>;
+function WoodFloor() {
+  const source = useTexture("/assets/textures/floor_wood_planks.png");
+  const texture = useMemo(() => {
+    const map = source.clone();
+    map.wrapS = map.wrapT = RepeatWrapping; map.repeat.set(3.5, 3.5);
+    map.magFilter = NearestFilter; map.colorSpace = SRGBColorSpace; map.needsUpdate = true;
+    return map;
+  }, [source]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -7]} receiveShadow userData={{ ground: true }}>
+    <planeGeometry args={[14, 14]} />
+    <meshStandardMaterial map={texture} color="#e9d9bb" roughness={0.94} />
+  </mesh>;
 }
-export function Environment({ colliders, door, doorPhase, onDoorOpened, museumName }: { colliders: RefObject<Group | null>; door: RefObject<Group | null>; doorPhase: DoorPhase; onDoorOpened: () => void; museumName: string }) {
-  const { halfWidth: w, length, height, doorwayHalfWidth: doorWidth, bench } = layout;
+function Partition({ obstacle, controls, activeId }: { obstacle: Obstacle; controls: RefObject<Controls>; activeId: string | null }) {
+  const root = useRef<Group>(null);
+  const { camera } = useThree();
+  const faded = useRef(false);
+  const originals = useRef(new Map<Material, { opacity: number; transparent: boolean; depthWrite: boolean }>());
+  const ray = useMemo(() => new Raycaster(), []);
+  const box = useMemo(() => new Box3(
+    new Vector3(obstacle.x - obstacle.width / 2, 0, obstacle.z - obstacle.depth / 2),
+    new Vector3(obstacle.x + obstacle.width / 2, obstacle.height, obstacle.z + obstacle.depth / 2)), [obstacle]);
+  const point = useMemo(() => new Vector3(), []);
+  const hit = useMemo(() => new Vector3(), []);
+  useFrame(() => {
+    if (!root.current) return;
+    const p = controls.current.position;
+    point.set(p.x, 0.8, p.z);
+    // Orthographic sightlines are parallel, regardless of the camera's position.
+    const direction = camera.getWorldDirection(new Vector3());
+    ray.set(point.clone().addScaledVector(direction, -60), direction);
+    const intersection = ray.ray.intersectBox(box, hit);
+    const hide = !!intersection && intersection.distanceTo(ray.ray.origin) < 59.8;
+    if (hide !== faded.current) {
+      faded.current = hide;
+      root.current.userData.faded = hide;
+    }
+    // Newly loaded artwork materials also receive the current opacity.
+    root.current.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        if (!originals.current.has(material)) originals.current.set(material, {
+          opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite,
+        });
+        const original = originals.current.get(material)!;
+        const transparent = hide || original.transparent;
+        if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
+        material.opacity = original.opacity * (hide ? 0.16 : 1);
+        material.depthWrite = hide ? false : original.depthWrite;
+      }
+    });
+  });
+  return <group ref={root} userData={{ wallId: obstacle.id }}>
+    <Block position={[obstacle.x, obstacle.height / 2, obstacle.z]} size={[obstacle.width, obstacle.height, obstacle.depth]} color="#d2d8ce" />
+    <Block position={[obstacle.x, 0.1, obstacle.z]} size={[obstacle.width + 0.06, 0.2, obstacle.depth + 0.06]} color="#a5ad9d" />
+    {exhibitSlots.filter(slot => slot.wallId === obstacle.id).map(slot => <ArtworkFrame key={slot.id}
+      slot={slot} artwork={artworks.find(art => art.slotId === slot.id)!} active={activeId === slot.id} />)}
+  </group>;
+}
+function Bench({ obstacle: o }: { obstacle: Obstacle }) {
+  return <group>
+    <Block position={[o.x, 0.45, o.z]} size={[o.width, 0.12, o.depth]} color="#9f7850" />
+    {[-0.7, 0.7].map(x => <Block key={x} position={[o.x + x, 0.2, o.z]} size={[0.12, 0.4, o.depth - 0.1]} color="#393e35" />)}
+  </group>;
+}
+export function Environment({ scene, controls, activeId, museumName }: {
+  scene: RefObject<Group | null>; controls: RefObject<Controls>; activeId: string | null; museumName: string;
+}) {
   return <>
-    <color attach="background" args={["#d7d4c8"]} />
-    <fog attach="fog" args={["#d7d4c8", 35, 65]} />
-    <hemisphereLight args={["#fffaf0", "#b4b0a1", 1.5]} />
-    <ambientLight intensity={0.5} />
-    <directionalLight position={[-2, 8, 5]} intensity={0.65} color="#fff8eb" />
-    <Surface texture="floor_wood_planks" position={[0, 0, -12]} size={[8, 24]}
-      rotation={[-Math.PI / 2, 0, 0]} repeat={[2, 6]} tint="#c4b7a3" />
-    <Plain position={[0, 0.005, -12]} size={[8, 24]} rotation={[-Math.PI / 2, 0, 0]} color="#b6a58b" opacity={0.62} />
-    <Surface texture="floor_stone_pattern" position={[0, 0, 5.5]} size={[8, 11]}
-      rotation={[-Math.PI / 2, 0, 0]} repeat={[2, 2.75]} tint="#d9d3c3" />
-    <Plain position={[0, 0.005, 5.5]} size={[8, 11]} rotation={[-Math.PI / 2, 0, 0]} color="#c8c2af" opacity={0.7} />
-    <group ref={colliders}>
-      <Entrance museumName={museumName} door={door} phase={doorPhase} onOpened={onDoorOpened} />
-      {[-1, 1].map(side => <group key={side}>
-        <Plain position={[side * w, 2.25, -12]} size={[24, 4.5]} rotation={[0, -side * Math.PI / 2, 0]} />
-        <Surface texture="wall_brick_sand_center" position={[side * (w - 0.01), 0.28, -12]}
-          size={[24, 0.56]} rotation={[0, -side * Math.PI / 2, 0]} repeat={[12, 0.3]} tint="#b5ae9e" />
-        <Beam position={[side * 3.96, 0.6, -12]} size={[0.08, 0.07, 24]} color="#827661" />
-        <Beam position={[side * 3.96, 4.3, -12]} size={[0.12, 0.18, 24]} color="#827661" />
-        <Plain position={[side * (w + doorWidth) / 2, height / 2, 0]} size={[w - doorWidth, height]} color="#d7d1be" />
-        <Beam position={[side * doorWidth, 1.7, 0]} size={[0.18, 3.4, 0.35]} color="#82705a" />
-        <Plain position={[side * w, height / 2, 5.5]} size={[11, height]} rotation={[0, -side * Math.PI / 2, 0]} color="#d7d1be" />
-        {[-9.5, -18.5].map(z => <group key={z}>
-          <Beam position={[side * 3.96, 2.25, z]} size={[0.12, 4.5, 0.16]} color="#94836b" />
-          <Surface texture="window_tall_pane_lit" position={[side * 3.98, 3.45, z + 1]}
-            size={[0.55, 0.85]} rotation={[0, -side * Math.PI / 2, 0]} tint="#9babb1" />
-        </group>)}
+    <color attach="background" args={["#eeede7"]} />
+    <hemisphereLight args={["#fffdf2", "#98a68e", 2.2]} />
+    <directionalLight position={[-5, 16, 9]} intensity={3.2} color="#fff5df" castShadow
+      shadow-mapSize={[2048, 2048]} shadow-camera-left={-18} shadow-camera-right={18}
+      shadow-camera-top={18} shadow-camera-bottom={-18} shadow-normalBias={0.035} shadow-bias={-0.0001} />
+    <group ref={scene}>
+      <Block position={[0, -0.26, -7]} size={[14.4, 0.48, 14.4]} color="#4c5148" />
+      <WoodFloor />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -7]} receiveShadow userData={{ ground: true }}>
+        <planeGeometry args={[14, 14]} /><meshStandardMaterial color="#e0d1b8" transparent opacity={0.42} roughness={1} />
+      </mesh>
+      <Block position={[0, -0.26, 1.2]} size={[3.2, 0.48, 2.4]} color="#4c5148" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 1.2]} receiveShadow userData={{ ground: true }}>
+        <planeGeometry args={[3.2, 2.4]} /><meshStandardMaterial color="#d9d7ca" roughness={1} />
+      </mesh>
+      <Block position={[0, layout.height / 2, -14]} size={[14.2, layout.height, 0.24]} />
+      <Block position={[-7, layout.height / 2, -7]} size={[0.24, layout.height, 14]} />
+      <Block position={[0, 3.25, -14]} size={[14.4, 0.09, 0.3]} color="#5f6959" />
+      <Block position={[-7, 3.25, -7]} size={[0.3, 0.09, 14]} color="#5f6959" />
+      <Block position={[0, 0.12, -13.83]} size={[14, 0.24, 0.07]} color="#9b9e8c" />
+      <Block position={[-6.83, 0.12, -7]} size={[0.07, 0.24, 14]} color="#9b9e8c" />
+      <Block position={[7, 0.18, -7]} size={[0.24, 0.36, 14]} color="#b9bdac" />
+      {[-1, 1].map(side => <Block key={side} position={[side * 4.3, 0.18, 0]} size={[5.4, 0.36, 0.24]} color="#b9bdac" />)}
+      {/* Open entrance: low jambs keep the player and floor visible from above. */}
+      {[-1, 1].map(side => <Block key={side} position={[side * 1.6, 0.55, 0.05]} size={[0.15, 1.1, 0.28]} color="#647059" />)}
+      <WallLabel position={[0, 0.025, 1.55]} rotation={[-Math.PI / 2, 0, 0]} width={2.4} height={0.55} lines={["WELCOME / " + museumName]} />
+      {exhibitSlots.filter(slot => !slot.wallId).map(slot => <ArtworkFrame key={slot.id}
+        slot={slot} artwork={artworks.find(art => art.slotId === slot.id)!} active={activeId === slot.id} />)}
+      {obstacles.map(obstacle => obstacle.kind === "partition" ?
+        <Partition key={obstacle.id} obstacle={obstacle} controls={controls} activeId={activeId} /> :
+        obstacle.kind === "bench" ? <Bench key={obstacle.id} obstacle={obstacle} /> :
+        <MuseumObject key={obstacle.id} obstacle={obstacle} />)}
+      {/* Track fixtures suggest gallery lighting without a roof hiding the room. */}
+      {[-4.6, -1.7, 1.2, 4.2].map(x => <group key={x}>
+        <Block position={[x, 3.13, -13.55]} size={[0.28, 0.16, 0.4]} color="#485042" />
+        <mesh position={[x, 3.02, -13.42]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.18, 0.2]} /><meshBasicMaterial color="#fff5ce" />
+        </mesh>
       </group>)}
-      <Plain position={[0, 2.25, -length]} size={[8, 4.5]} color="#c8cdbd" />
-      <Plain position={[0, 2.25, 11]} size={[8, 4.5]} color="#d7d1be" />
-      <Plain position={[0, height, -6.5]} size={[8, 35]} rotation={[Math.PI / 2, 0, 0]} color="#e7e2d5" />
-      <Beam position={[0, 3.95, 0]} size={[doorWidth * 2, 1.1, 0.3]} color="#d7d1be" />
-      <Beam position={[0, 3.4, 0]} size={[3.2, 0.12, 0.38]} color="#82705a" />
-      {[-9.5, -18.5].map(z => <Beam key={z} position={[0, 4.32, z]} size={[8, 0.18, 0.16]} color="#94836b" />)}
-      <group position={[bench.x, 0, bench.z]}>
-        <Beam position={[0, 0.48, 0]} size={[bench.width, 0.12, bench.depth]} color="#887352" />
-        {[-0.65, 0.65].map(z => <Beam key={z} position={[0, 0.23, z]} size={[0.45, 0.46, 0.1]} color="#66665b" />)}
-      </group>
     </group>
-    {[-1, 1].flatMap(side => layout.bays.map(z => <PictureLight key={`${side}-${z}`} side={side} z={z} />))}
-    <WallLabel position={[-2.75, 2.05, 0.025]} width={2.05} height={1.5}
-      lines={["숲에서 가져온", "작은 기록들", "풍경을 보고, 잎을 기록하고, 사물을 모읍니다.", "열 점의 그림과 함께하는 조용한 산책", "구경온나  /  첫 번째 전시"]} />
-    <WallLabel position={[2.75, 3, 0.025]} width={1.8} height={0.35}
-      lines={[`${museumName} / 대표작 미리보기`]} />
-    <WallLabel position={[0, 2.2, -23.97]} width={3.5} height={1.25}
-      lines={["기록은 산책 뒤에도 남습니다", "마음에 남는 그림 앞에서 조금 더 머물러 보세요.", "숲에서 가져온 작은 기록들  /  구경온나"]} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.5, -6]} receiveShadow>
+      <planeGeometry args={[200, 200]} /><shadowMaterial opacity={0.12} />
+    </mesh>
   </>;
 }

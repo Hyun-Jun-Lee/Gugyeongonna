@@ -42,7 +42,7 @@ export function WallLabel({ lines, width, height, position, rotation = [0, 0, 0]
     setTexture(map);
     return () => map.dispose();
   }, [content, width, height, sign]);
-  return <mesh position={position} rotation={rotation}>
+  return <mesh position={position} rotation={rotation} userData={{ noPick: true }}>
     <planeGeometry args={[width, height]} />
     <meshBasicMaterial key={texture?.uuid ?? "empty"} map={texture} color={texture ? "white" : "#e9dfc9"} toneMapped={false} />
   </mesh>;

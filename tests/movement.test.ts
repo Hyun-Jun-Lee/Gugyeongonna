@@ -1,19 +1,22 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {movePlayer} from '../src/config/movement.ts';
-import {layout} from '../src/config/museum-layout.ts';
-test('enters the doorway from the courtyard',()=>{let p={x:0,z:2};for(let i=0;i<180;i++)p=movePlayer(p,0,-1,1/60);assert.ok(p.z < -5);});
-test('front wall blocks entry away from doorway',()=>{let p={x:3,z:2};for(let i=0;i<180;i++)p=movePlayer(p,0,-1,1/60);assert.ok(p.z>=.5);});
-test('side walls and end wall contain the character',()=>{let p={x:0,z:-5};for(let i=0;i<1000;i++)p=movePlayer(p,1,-1,1/60);assert.ok(p.x<=3.5);assert.ok(p.z>=-23.5);});
-test('diagonal speed equals straight movement',()=>{const p={x:0,z:-5};const a=movePlayer(p,0,-1,.02),b=movePlayer(p,1,-1,.02);assert.ok(Math.abs(Math.hypot(a.x,a.z+5)-Math.hypot(b.x,b.z+5))<1e-8);});
-test('large frame gaps cannot tunnel through entrance wall',()=>{const p=movePlayer({x:3,z:1},0,-1,5);assert.ok(p.z>=.5);});
-test('bench stops a visitor and leaves both side aisles passable',()=>{
-  let p={x:layout.bench.x,z:layout.bench.z+3};
-  for(let i=0;i<120;i++)p=movePlayer(p,0,-1,1/60);
-  assert.ok(p.z >= layout.bench.z + layout.bench.depth / 2 + layout.playerRadius);
-  for(const x of [-2,2]) {
-    let side={x,z:-11};
-    for(let i=0;i<120;i++)side=movePlayer(side,0,-1,1/60);
-    assert.ok(side.z < -15);
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { canStand, movePlayer } from "../src/config/movement.ts";
+import { obstacles, layout } from "../src/config/museum-layout.ts";
+test("all visible furniture footprints also block walking with character clearance", () => {
+  for(const o of obstacles) {
+    assert.equal(canStand(o.x,o.z),false);
+    assert.equal(canStand(o.x+o.width/2+layout.playerRadius-.01,o.z),false);
   }
+  assert.equal(canStand(NaN,0),false); assert.equal(canStand(0,Infinity),false);
+});
+test("room boundaries contain walking even after large frame delays", () => {
+  let p={x:6,z:-8};
+  for(let i=0;i<100;i++) p=movePlayer(p,1,0,4);
+  assert.ok(p.x<=layout.halfWidth-layout.playerRadius);
+  assert.equal(canStand(7,-8),false); assert.equal(canStand(0,-15),false);
+});
+test("diagonal and axial movement cover the same distance", () => {
+  const p={x:0,z:-3};
+  const a=movePlayer(p,1,0,1/60),b=movePlayer(p,1,1,1/60);
+  assert.ok(Math.abs(Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))<1e-10);
 });

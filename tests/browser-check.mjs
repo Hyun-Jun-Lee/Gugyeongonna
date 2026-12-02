@@ -1,69 +1,90 @@
-import { openEntrance } from "./entrance-helper.mjs";
-import { chromium, expect } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+import { chromium, expect } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { OrthographicCamera, Vector3 } from "three";
+import { defaultView, fitGalleryCamera } from "../src/config/camera.ts";
+import { exhibitSlots } from "../src/config/exhibits.ts";
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const errors = [];
-page.on('pageerror', e => errors.push(e.message));
-const ready = () => expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false');
-const marker = page.locator('.map-player');
-const position = () => marker.getAttribute('style');
+page.on("pageerror", error => errors.push(error.message));
+const player = page.locator(".player-name");
+const position = async () => ({ x: Number(await player.getAttribute("data-x")), z: Number(await player.getAttribute("data-z")) });
+const waitAt = async goal => expect.poll(async () => { const p = await position(); return Math.hypot(p.x-goal.x,p.z-goal.z); }, { timeout: 20000 }).toBeLessThan(.035);
+const screenPoint = async (x,y,z) => {
+  const box = await page.locator("canvas").boundingBox();
+  const camera = new OrthographicCamera(-1,1,1,-1,.1,150);
+  fitGalleryCamera(camera,box.width,box.height,defaultView());
+  const p = new Vector3(x,y,z).project(camera);
+  return { x: box.x + (p.x+1)*box.width/2, y: box.y + (1-p.y)*box.height/2 };
+};
 try {
-  await mkdir('test-results', { recursive: true });
-  await page.goto('http://localhost:3000');
-  const guide = page.getByRole('dialog', { name: '편안하게 둘러보세요' });
-  await expect(guide).toBeVisible();
-  await ready();
-  await page.screenshot({ path: 'test-results/first-visit-guide.png' });
-  const before = await position();
-  await page.keyboard.down('w');
-  await page.waitForTimeout(300);
-  await page.keyboard.up('w');
-  expect(await position()).toBe(before);
-  await expect(page.getByRole('button', { name: '알겠어요' })).toBeFocused();
-  await page.getByRole('button', { name: '알겠어요' }).click();
-  await expect(guide).not.toBeVisible();
-  await expect(page.locator('.museum-shell')).toBeFocused();
-  await expect(page.getByRole('heading', { name: '숲길 박물관' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /산책 시작하기|픽셀|입구로 돌아가기/ })).toHaveCount(0);
-  await expect(page.locator('.walk-hint, .welcome, .location-card, .bottom-bar')).toHaveCount(0);
-  await page.screenshot({ path: 'test-results/entrance.png' });
-  await openEntrance(page);
-  await page.keyboard.down('w');
-  try {
-    await expect.poll(async () => parseFloat(await marker.evaluate(e => e.style.top))).toBeLessThan(70);
-  } finally { await page.keyboard.up('w'); }
-  await page.screenshot({ path: 'test-results/interior.png' });
-  // The guide is remembered across a reload; no start action is required.
-  await page.reload();
-  await ready();
-  await openEntrance(page);
-  await expect(guide).not.toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: 'test-results/mobile.png' });
-  const touch = await page.context().newCDPSession(page);
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 420 }] });
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(async () => parseFloat(await marker.evaluate(e => e.style.top))).toBeLessThan(70);
-  await touch.detach();
-  await page.screenshot({ path: 'test-results/mobile-interior.png' });
-  // Private/restricted storage must not prevent dismissing the guide or moving.
-  const restricted = await browser.newPage();
-  restricted.on('pageerror', e => errors.push(e.message));
-  await restricted.addInitScript(() => {
-    Storage.prototype.getItem = () => { throw new Error('Storage blocked'); };
-    Storage.prototype.setItem = () => { throw new Error('Storage blocked'); };
-  });
-  await restricted.goto('http://localhost:3000');
-  await expect(restricted.getByRole('dialog')).toBeVisible();
-  await restricted.keyboard.press('Escape');
-  await expect(restricted.getByRole('dialog')).not.toBeVisible();
-  const initial = await restricted.locator('.map-player').getAttribute('style');
-  await restricted.keyboard.down('w');
-  try {
-    await expect.poll(() => restricted.locator('.map-player').getAttribute('style')).not.toBe(initial);
-  } finally { await restricted.keyboard.up('w'); }
-  await restricted.close();
+  await mkdir("test-results",{recursive:true});
+  await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
+  await expect(page.locator("main")).toHaveAttribute("aria-busy","false",{timeout:60000});
+  await expect(page.getByRole("dialog",{name:"작은 박물관을 거닐어 보세요"})).toBeVisible();
+  await page.getByRole("button",{name:"알겠어요"}).click();
+  await page.screenshot({path:"test-results/isometric-desktop.png"});
+  const first=await screenPoint(-1,0,-2);
+  await page.mouse.click(first.x,first.y);
+  await waitAt({x:-1,z:-2});
+  await page.screenshot({path:"test-results/isometric-walking.png"});
+  // Clicking a real rendered artwork navigates to its viewing position.
+  const art=exhibitSlots[0], point=await screenPoint(...art.position);
+  await page.mouse.click(point.x,point.y);
+  await waitAt(art.approach);
+  await expect(page.getByRole("heading",{name:"고요한 능선",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:/자세히 보기/}).click();
+  await expect(page.getByRole("dialog",{name:"고요한 능선"})).toBeVisible();
+  await expect(page.locator(".detail-image")).toBeVisible();
+  const before=await position();
+  await page.keyboard.press("ArrowDown");
+  expect(await position()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:/자세히 보기/})).toBeFocused();
+  // The index also reaches partition-mounted art without changing the camera.
+  await page.locator(".artwork-index summary").click();
+  await page.getByRole("button",{name:/시월의 잎/}).click();
+  await waitAt(exhibitSlots[7].approach);
+  await page.screenshot({path:"test-results/isometric-partition.png"});
+  // Zoom and pan are camera gestures, never walking gestures.
+  const samePosition=await position(), originalBox=await player.boundingBox();
+  await page.getByRole("button",{name:"확대",exact:true}).click();
+  await page.getByRole("button",{name:"확대",exact:true}).click();
+  await page.waitForTimeout(150);
+  const canvas=await page.locator("canvas").boundingBox();
+  await page.mouse.move(canvas.x+canvas.width*.6,canvas.y+canvas.height*.6);
+  await page.mouse.down(); await page.mouse.move(canvas.x+canvas.width*.6+70,canvas.y+canvas.height*.6+20,{steps:8}); await page.mouse.up();
+  await page.waitForTimeout(200);
+  expect(await position()).toEqual(samePosition);
+  await page.getByRole("button",{name:"전체 보기",exact:true}).click();
+  await expect.poll(async()=> Math.abs((await player.boundingBox()).x-originalBox.x)).toBeLessThan(1);
+  await page.getByRole("button",{name:"설정",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"설정",exact:true})).toBeVisible();
+  await page.getByLabel("박물관 이름",{exact:true}).fill("작은 숲 미술관");
+  await page.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"작은 숲 미술관",exact:true})).toBeVisible();
+  expect(await position()).toEqual(samePosition);
+  // Retargeting and Escape stop a route.
+  await page.locator(".artwork-index summary").click();
+  await page.getByRole("button",{name:/마지막 빛/}).click();
+  await page.waitForTimeout(250); await page.keyboard.press("Escape");
+  const stopped=await position(); await page.waitForTimeout(250);
+  expect(await position()).toEqual(stopped);
+  await page.reload({waitUntil:"networkidle"});
+  await expect(page.locator("main")).toHaveAttribute("aria-busy","false");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:"test-results/isometric-mobile.png"});
+  await page.locator(".artwork-index summary").click();
+  await page.getByRole("button",{name:/관람이 끝난 뒤/}).click();
+  await waitAt(exhibitSlots[9].approach);
+  await page.getByRole("button",{name:/자세히 보기/}).click();
+  await page.screenshot({path:"test-results/isometric-mobile-detail.png"});
+  await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
-  console.log('Passed: first-visit guide, modal pause/focus, remembered dismissal, automatic movement, minimal UI, mobile tap movement, blocked storage.');
+  console.log("Passed: floor/artwork clicks, obstacle routing, fixed camera, detail lock/focus, zoom/pan/reset, settings persistence, Escape, mobile navigation; no page errors.");
+} catch(error) {
+  await page.screenshot({path:"test-results/isometric-failure.png"});
+  throw error;
 } finally { await browser.close(); }
