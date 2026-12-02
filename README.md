@@ -1,6 +1,6 @@
 # 구경온나
 
-Retro Textures Fantasy로 꾸민 온라인 3D 박물관의 Phase 2 프로토타입입니다. 입구에서 전시실까지 Kenney 캐릭터로 걷고, 로컬 샘플 작품 10점을 감상할 수 있습니다.
+Retro Textures Fantasy로 꾸민 온라인 3D 박물관의 Phase 2 프로토타입입니다. 입구에서 문을 열고 전시실까지 Kenney 캐릭터로 걷고, 로컬 샘플 작품 10점을 감상할 수 있습니다.
 
 실내 현관에서 전시 소개와 대표작 프리뷰를 확인하고, 차분한 석회벽 느낌의 전시실로 들어갑니다. 작품 순서와 기존 10개 슬롯은 유지하며 별도 구역 분할은 하지 않습니다. 벽돌은 벽 하단에, 목재는 문틀과 일부 구조재에 남겼습니다. 바닥 대비와 창의 반복을 줄이고 얇은 액자·접촉 음영·작품 방향 스포트라이트를 적용했습니다. 벤치는 중앙 통행로에서 옮겨 작품을 바라보도록 놓았습니다.
 
@@ -36,14 +36,17 @@ npm run typecheck
 npm run build
 ```
 
-개발 서버가 실행된 상태에서 `npm run test:browser`를 실행하면 설치된 Google Chrome으로 데스크톱·모바일 크기의 관람 흐름을 검사합니다. 작품 관람 검증은 `npm run test:exhibition`, 마우스 카메라 검증은 `node tests/camera-check.mjs`로 실행합니다. 클릭 이동 검증은 `node tests/click-movement-check.mjs`, 작품 선택 후 자동 감상은 `node tests/artwork-navigation-check.mjs`로 실행합니다. 스크린샷은 `test-results/`에 저장됩니다.
+개발 서버가 실행된 상태에서 `npm run test:browser`를 실행하면 설치된 Google Chrome으로 데스크톱·모바일 크기의 관람 흐름을 검사합니다. 작품 관람 검증은 `npm run test:exhibition`, 마우스 카메라 검증은 `node tests/camera-check.mjs`로 실행합니다. 클릭 이동 검증은 `node tests/click-movement-check.mjs`, 작품 선택 후 자동 감상은 `node tests/artwork-navigation-check.mjs`로 실행합니다. 설정 편집·저장·취소·실패 복구 검증은 `node tests/settings-check.mjs`로 실행합니다. 스크린샷은 `test-results/`에 저장됩니다.
 
 ## 구현 범위
 
 - Next.js App Router, TypeScript, React Three Fiber, Three.js, drei
 - 기본 Geometry로 생성한 입구, 직선형 전시실, 좌우 벽, 바닥, 천장
 - Retro Textures Fantasy의 픽셀 질감, 전시를 위한 재료 대비·조명 조정
-- Kenney `character-a.glb`, `idle` / `walk` 전환
+- Kenney Mini Characters 2.0 전체 20종 선택, `idle` / `walk` 전환
+- 미니맵 아래 설정: 박물관 이름(16자), 닉네임(12자), 캐릭터 20종을 편집하고 저장
+- 간판·미니맵·대표작 안내에 박물관 이름 적용, 캐릭터 위 닉네임 표시(감상 중 숨김)
+- 저장할 때 선택한 모델만 로드하며 위치·시점을 유지하고, 로딩 실패 시 기존 설정 유지 및 재시도 지원
 - 캐릭터 반지름을 반영한 경계·입구 충돌, 대각선 속도 정규화
 - 마우스 드래그 회전 카메라, 벽·천장 Raycast 보정
 - 현재 위치 안내도, 로딩·오류 안내, 클릭·탭 목적지 표시와 장애물 우회 경로 탐색
@@ -62,9 +65,10 @@ npm run build
 
 ## 에셋
 
-원본 패키지는 `kenny_asset/`에 보관합니다. 실행에 사용하는 파일만 `public/assets/`로 복사했습니다. 캐릭터 GLB는 `Textures/texture-a.png`를 상대 경로로 읽으므로 두 파일을 함께 유지해야 합니다.
+원본 패키지는 `kenny_asset/`에 보관합니다. 실행에 사용하는 파일만 `public/assets/`로 복사했습니다. Mini Characters GLB는 `public/assets/characters/Textures/colormap.png`를 상대 경로로 읽으므로 함께 유지해야 합니다. 같은 폴더에 공식 미리보기와 CC0 라이선스를 보관합니다.
 
-- Kenney Blocky Characters 2.0
+- Kenney Mini Characters 2.0 (현재 사용)
+- Kenney Blocky Characters 2.0 (기존 에셋)
 - Kenney Retro Textures Fantasy 1.0
 
 라이선스 원문은 `public/assets/licenses/`에 있습니다. Pixel UI Pack과 Input Prompts Pixel 원본은 보관 중이며 현재 UI는 CSS와 DOM으로 구현했습니다.
@@ -74,3 +78,7 @@ npm run build
 `src/data/artworks.ts`에 작품 제목·설명·원본/프리뷰 경로·실제 이미지 크기·슬롯 ID를 둡니다. `src/config/exhibits.ts`는 슬롯 좌표와 접근 위치를 관리합니다. 프리뷰는 최대 480px 크기로 별도 저장하고, 상세 원본은 모달을 열 때만 요청합니다.
 
 샘플 SVG의 생성 소스는 `scripts/generate-sample-art.mjs`입니다. `npm run artworks:generate`로 재생성할 수 있습니다. 가로형 4점, 세로형 3점, 정사각형 3점이며 외부 이미지나 네트워크 API를 사용하지 않습니다.
+
+입구는 목재 양개문과 숲길 박물관 간판으로 구성됩니다. 문은 방문할 때마다 닫혀 있으며, 2.3m 안으로 다가가 문을 클릭하거나 `문 열기` 버튼을 누르면 열립니다. 모바일에서는 탭으로 열 수 있습니다. 약 1.2초 동안 안쪽으로 열려 벽에 붙고, 완전히 열린 뒤부터 통과할 수 있습니다. 닫힌 문은 키보드 이동과 클릭 경로 모두 차단하며, 열린 문은 관람 중 열린 상태를 유지합니다. 입구 검증: `node tests/entrance-check.mjs`.
+
+설정은 `gugyeongonna:settings:v1`에 박물관 이름·닉네임·캐릭터 ID를 함께 저장합니다. 기존 캐릭터 선택 키는 새 설정이 없을 때 읽어 이어받습니다. 편집 중 변경은 저장 전까지 적용되지 않으며, 취소/Esc는 로딩 중 요청도 무효화합니다. 브라우저 저장이 차단되면 현재 관람에 적용한 뒤 저장 실패를 알립니다. 저장 형식과 브라우저 입출력은 `src/config/museum-settings.ts`로 분리했으며, 향후 로그인·DB 도입 시 이 저장 경로를 교체할 수 있습니다.

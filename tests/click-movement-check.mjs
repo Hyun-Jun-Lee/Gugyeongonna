@@ -1,3 +1,4 @@
+import { openEntrance } from "./entrance-helper.mjs";
 import { chromium, expect } from '@playwright/test';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -9,6 +10,7 @@ const top = () => marker.evaluate(e => parseFloat(e.style.top));
 try {
   await page.goto('http://localhost:3000');
   await page.getByRole('button', { name: '알겠어요' }).click();
+  await openEntrance(page);
   const initial = await position();
   // Drag rotates only: no destination must be created on release.
   await page.mouse.move(640, 400); await page.mouse.down();

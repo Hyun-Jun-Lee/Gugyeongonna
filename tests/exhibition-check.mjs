@@ -1,3 +1,4 @@
+import { openEntrance } from "./entrance-helper.mjs";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -22,6 +23,7 @@ const position = () => marker.getAttribute("style");
 try {
   await page.goto("http://localhost:3000");
   await page.getByRole("button", { name: "알겠어요" }).click();
+  await openEntrance(page);
   await page.keyboard.press("e");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   if (originals.length)
@@ -47,6 +49,7 @@ try {
     page.getByRole("button", { name: "산책 시점으로" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".map-card")).not.toBeVisible();
+  await expect(page.locator(".player-name")).not.toBeVisible();
   const stopped = await position();
   await page.keyboard.down("d");
   await page.waitForTimeout(300);
@@ -125,6 +128,7 @@ try {
   await page.getByRole("button", { name: "작품 상세 닫기" }).click();
   await page.reload();
   await expect(page.locator(".museum-shell")).toHaveAttribute("aria-busy", "false");
+  await openEntrance(page);
   await expect(
     page.getByRole("button", { name: "자세히 보기" }),
   ).not.toBeVisible();
@@ -132,6 +136,7 @@ try {
   await page.route("**/artworks/01-preview.svg", (route) => route.abort());
   await page.reload();
   await expect(page.locator(".museum-shell")).toHaveAttribute("aria-busy", "false");
+  await openEntrance(page);
   await moveUntil(
     "w",
     async () => parseFloat(await marker.evaluate((e) => e.style.top)) < 64,

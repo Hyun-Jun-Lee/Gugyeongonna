@@ -11,6 +11,9 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { Group } from "three";
+import { SettingsDialog } from "./SettingsDialog";
+import { useMuseumSettings } from "./useMuseumSettings";
+import type { DoorPhase } from "./Entrance";
 import { Environment } from "./Environment";
 import { Player, type Controls } from "./Player";
 import { ArtworkFrame } from "./ArtworkFrame";
@@ -39,13 +42,37 @@ class SceneError extends Component<
   }
 }
 export default function MuseumExperience() {
+  const preferences = useMuseumSettings();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const controls = useRef<Controls>({
     keys: new Set(),
     paused: true,
+    doorOpen: false,
     viewing: null,
     route: [],
     targetExhibit: null,
   });
+  const [doorPhase, setDoorPhase] = useState<DoorPhase>("closed");
+  const doorPhaseRef = useRef<DoorPhase>("closed");
+  const [doorNear, setDoorNear] = useState(false);
+  const doorNearRef = useRef(false);
+  const door = useRef<Group>(null);
+  const onDoorNear = useCallback((near: boolean) => {
+    doorNearRef.current = near;
+    setDoorNear(near);
+  }, []);
+  const onDoorClick = useCallback(() => {
+    if (!doorNearRef.current || controls.current.paused || doorPhaseRef.current !== "closed") return;
+    controls.current.route = [];
+    controls.current.targetExhibit = null;
+    doorPhaseRef.current = "opening";
+    setDoorPhase("opening");
+  }, []);
+  const onDoorOpened = useCallback(() => {
+    controls.current.doorOpen = true;
+    doorPhaseRef.current = "open";
+    setDoorPhase("open");
+  }, []);
   const colliders = useRef<Group>(null);
   const exhibition = useRef<Group>(null);
   const marker = useRef<HTMLSpanElement>(null);
@@ -73,24 +100,24 @@ export default function MuseumExperience() {
     setReady(true);
   }, []);
   useLayoutEffect(() => {
-    controls.current.paused = !ready || help || !!selected || !!viewingId;
+    controls.current.paused = !ready || help || settingsOpen || !!selected || !!viewingId;
     controls.current.viewing =
       exhibitSlots.find((slot) => slot.id === viewingId) ?? null;
     controls.current.keys.clear();
     controls.current.route = [];
     controls.current.targetExhibit = null;
-  }, [ready, help, selected, viewingId]);
+  }, [ready, help, selected, viewingId, settingsOpen]);
   useLayoutEffect(() => {
     if (help) dialog.current?.showModal();
     else dialog.current?.close();
   }, [help]);
   const openDetail = useCallback(() => {
-    if (!ready || help || selected || !nearby) return;
+    if (!ready || help || settingsOpen || selected || !nearby) return;
     controls.current.paused = true;
     controls.current.keys.clear();
     detailButton.current?.focus();
     setSelected(nearby);
-  }, [ready, help, selected, nearby]);
+  }, [ready, help, selected, nearby, settingsOpen]);
   useEffect(() => {
     const accepted = new Set([
       "KeyW",
@@ -103,13 +130,13 @@ export default function MuseumExperience() {
       "ArrowRight",
     ]);
     const down = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || settingsOpen || e.isComposing) return;
       if (e.code === "KeyE" && !e.repeat) {
         e.preventDefault();
         openDetail();
         return;
       }
-      if (e.code === "Escape" && !selected && !help) {
+      if (e.code === "Escape" && !selected && !help && !settingsOpen) {
         e.preventDefault();
         setViewingId(null);
         controls.current.route = [];
@@ -137,7 +164,7 @@ export default function MuseumExperience() {
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", clear);
     };
-  }, [openDetail, viewingId, selected, help]);
+  }, [openDetail, viewingId, selected, help, settingsOpen]);
   function closeHelp() {
     dialog.current?.close();
     setHelp(false);
@@ -149,7 +176,7 @@ export default function MuseumExperience() {
     shell.current?.focus();
   }
   return (
-    <main ref={shell} tabIndex={-1} aria-busy={!ready} className={`museum-shell${viewingId || selected ? " is-viewing" : ""}`}>
+    <main ref={shell} tabIndex={-1} aria-busy={!ready} data-door-state={doorPhase} className={`museum-shell${viewingId || selected ? " is-viewing" : ""}`}>
       <div className="scene">
         <SceneError>
           <Canvas
@@ -163,7 +190,7 @@ export default function MuseumExperience() {
             }
           >
             <Suspense fallback={null}>
-              <Environment colliders={colliders} />
+              <Environment museumName={preferences.settings.museumName} colliders={colliders} door={door} doorPhase={doorPhase} onDoorOpened={onDoorOpened} />
               <group ref={exhibition}>
               <ArtworkFrame
                 artwork={artworks[0]}
@@ -184,7 +211,10 @@ export default function MuseumExperience() {
                 );
               })}
               </group>
-              <Player
+              {preferences.loaded && <Player
+                gltf={preferences.loaded.gltf}
+                nickname={preferences.settings.nickname}
+                door={door} onDoorClick={onDoorClick} onDoorNear={onDoorNear}
                 controls={controls}
                 colliders={colliders}
                 exhibition={exhibition}
@@ -192,16 +222,18 @@ export default function MuseumExperience() {
                 onReady={onReady}
                 onNearest={onNearest}
                 onView={onView}
-                cameraEnabled={ready && !help && !selected && !viewingId}
-              />
+                cameraEnabled={ready && !help && !selected && !viewingId && !settingsOpen}
+              />}
             </Suspense>
           </Canvas>
         </SceneError>
       </div>
       <div className="vignette" />
-      {!ready && <p className="scene-loading" role="status">공간을 불러오는 중…</p>}
+      {!ready && <div className="scene-loading" role="status">
+        {preferences.error ? <>캐릭터를 불러오지 못했어요. <button onClick={() => preferences.retry()}>다시 시도</button></> : "공간을 불러오는 중…"}
+      </div>}
       <aside className="map-card" aria-label="현재 위치 지도">
-        <h1 className="map-title">숲길 박물관</h1>
+        <h1 className="map-title">{preferences.settings.museumName}</h1>
         <div className="mini-map">
           <div className="map-room">전시실</div>
           <div className="map-court">입구</div>
@@ -211,9 +243,17 @@ export default function MuseumExperience() {
             style={{ left: "50%", top: "83%" }}
           />
         </div>
+        {ready && <button className="settings-trigger" onClick={() => setSettingsOpen(true)}>설정</button>}
       </aside>
+      {settingsOpen && <SettingsDialog settings={preferences.settings} pending={preferences.pending}
+        onSave={preferences.save} onClose={() => { preferences.cancel(); setSettingsOpen(false); }} />}
       {ready && (
         <>
+          {doorNear && doorPhase !== "open" && !help && !settingsOpen && !selected && (
+            <button className="door-action" disabled={doorPhase === "opening"} onClick={onDoorClick}>
+              {doorPhase === "opening" ? "문이 열리는 중…" : "문 열기"}
+            </button>
+          )}
           {nearby && (
             <section className="interaction-card" aria-label="가까운 작품">
               <div className="interaction-caption">
@@ -263,7 +303,9 @@ export default function MuseumExperience() {
           W A S D / 방향키로 직접 이동할 수도 있어요.
         </p>
         <p>
-          앞쪽 문으로 들어가 벽에 걸린 작품을 둘러보세요.
+          문 가까이 다가가 문을 클릭하면 열립니다.
+          <br />
+          안으로 들어가 벽에 걸린 작품을 둘러보세요.
           <br />
           작품을 클릭하면 앞으로 이동해 정면으로 감상합니다.
           <br />

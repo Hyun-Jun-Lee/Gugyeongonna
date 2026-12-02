@@ -1,3 +1,4 @@
+import { openEntrance } from "./entrance-helper.mjs";
 import { chromium, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -27,6 +28,7 @@ try {
   await expect(page.getByRole('button', { name: /산책 시작하기|픽셀|입구로 돌아가기/ })).toHaveCount(0);
   await expect(page.locator('.walk-hint, .welcome, .location-card, .bottom-bar')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/entrance.png' });
+  await openEntrance(page);
   await page.keyboard.down('w');
   try {
     await expect.poll(async () => parseFloat(await marker.evaluate(e => e.style.top))).toBeLessThan(70);
@@ -35,6 +37,7 @@ try {
   // The guide is remembered across a reload; no start action is required.
   await page.reload();
   await ready();
+  await openEntrance(page);
   await expect(guide).not.toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/mobile.png' });

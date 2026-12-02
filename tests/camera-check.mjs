@@ -1,3 +1,4 @@
+import { openEntrance } from "./entrance-helper.mjs";
 import { chromium, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -19,6 +20,7 @@ try {
   await mkdir('test-results', { recursive: true });
   await page.goto('http://localhost:3000');
   await page.getByRole('button', { name: '알겠어요' }).click();
+  await openEntrance(page);
   const before = await coords();
   await drag(-Math.PI / 2 / .005, 30);
   expect(await coords()).toEqual(before);
@@ -37,6 +39,7 @@ try {
   await page.mouse.up();
   await page.reload();
   await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false');
+  await openEntrance(page);
   await page.keyboard.down('w');
   try { await expect.poll(async () => (await coords()).z, { timeout: 10000 }).toBeLessThan(64); }
   finally { await page.keyboard.up('w'); }

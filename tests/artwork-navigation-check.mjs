@@ -1,3 +1,4 @@
+import { openEntrance } from "./entrance-helper.mjs";
 import { chromium, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -9,6 +10,7 @@ try {
   await mkdir('test-results', { recursive: true });
   await page.goto('http://localhost:3000');
   await page.getByRole('button', { name: '알겠어요' }).click();
+  await openEntrance(page);
   await page.screenshot({ path: 'test-results/museum-foyer.png' });
   // The representative artwork in the foyer leads to its actual gallery position.
   await page.mouse.click(866, 294);
@@ -26,6 +28,7 @@ try {
   // Cancelling a newly selected artwork must not trigger a delayed automatic view.
   await page.reload();
   await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false');
+  await openEntrance(page);
   await page.mouse.click(866, 294);
   await page.waitForTimeout(250);
   await page.keyboard.press('Escape');

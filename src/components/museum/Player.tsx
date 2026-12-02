@@ -1,9 +1,10 @@
 "use client";
-import { useGLTF, useAnimations } from "@react-three/drei";
+import { Html, useAnimations } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { MutableRefObject, RefObject } from "react";
-import { Box3, Group, Vector2, Vector3, Plane, Raycaster, Mesh, NearestFilter } from "three";
+import { Box3, Group, Vector2, Vector3, Plane, Raycaster, Mesh, SkinnedMesh, NearestFilter } from "three";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { layout } from "@/config/museum-layout";
 import { exhibitSlots, nearestExhibit, type ExhibitSlot } from "@/config/exhibits";
@@ -14,6 +15,7 @@ import { useOrbitCamera } from "./useOrbitCamera";
 export type Controls = {
   keys: Set<string>;
   paused: boolean;
+  doorOpen: boolean;
   viewing: ExhibitSlot | null;
   route: Position[];
   targetExhibit: string | null;
@@ -27,6 +29,11 @@ export function Player({
   onNearest,
   onView,
   cameraEnabled,
+  gltf,
+  nickname,
+  door,
+  onDoorClick,
+  onDoorNear,
 }: {
   controls: MutableRefObject<Controls>;
   colliders: RefObject<Group | null>;
@@ -36,28 +43,15 @@ export function Player({
   onNearest: (id: string | null) => void;
   onView: (id: string) => void;
   cameraEnabled: boolean;
+  gltf: GLTF;
+  nickname: string;
+  door: RefObject<Group | null>;
+  onDoorClick: () => void;
+  onDoorNear: (near: boolean) => void;
 }) {
-  const gltf = useGLTF("/assets/character/character-a.glb");
-  const model = useMemo(() => {
-    const scene = clone(gltf.scene);
-    scene.traverse((o) => {
-      if (o instanceof Mesh) {
-        o.castShadow = true;
-        const materials = Array.isArray(o.material) ? o.material : [o.material];
-        materials.forEach((m) => {
-          if (m.map) {
-            m.map.magFilter = NearestFilter;
-            m.map.needsUpdate = true;
-          }
-        });
-      }
-    });
-    const box = new Box3().setFromObject(scene);
-    const scale = 1.55 / (box.max.y - box.min.y);
-    return { scene, scale, offset: -box.min.y * scale };
-  }, [gltf.scene]);
   const root = useRef<Group>(null);
-  const { actions } = useAnimations(gltf.animations, root);
+  const nameTag = useRef<HTMLSpanElement>(null);
+  const animation = useRef("idle");
   const { camera, gl } = useThree();
   const pos = useRef({ ...layout.spawn });
   const destination = useRef<Mesh>(null);
@@ -71,12 +65,17 @@ export function Player({
     exhibition.current?.updateWorldMatrix(true, true);
     const artHit = exhibition.current && ray.intersectObjects(exhibition.current.children, true)[0];
     const wallHit = colliders.current && ray.intersectObjects(colliders.current.children, true)[0];
+    const doorHit = door.current && ray.intersectObjects(door.current.children, true)[0];
+    if (!controls.current.doorOpen && doorHit && (!wallHit || doorHit.distance <= wallHit.distance + 0.001)) {
+      onDoorClick();
+      return;
+    }
     if (artHit && (!wallHit || artHit.distance < wallHit.distance)) {
       let object = artHit.object;
       while (!object.userData.exhibitSlotId && object.parent) object = object.parent;
       const slot = exhibitSlots.find(item => item.id === object.userData.exhibitSlotId);
       if (slot) {
-        const route = findRoute(pos.current, slot.approach);
+        const route = findRoute(pos.current, slot.approach, controls.current.doorOpen);
         if (route.length) {
           controls.current.route = route;
           controls.current.targetExhibit = slot.id;
@@ -90,17 +89,17 @@ export function Player({
     ray.far = ray.ray.origin.distanceTo(point) - 0.03;
     colliders.current?.updateWorldMatrix(true, true);
     if (colliders.current && ray.intersectObjects(colliders.current.children, true).length) return;
-    const route = findRoute(pos.current, { x: point.x, z: point.z });
+    const route = findRoute(pos.current, { x: point.x, z: point.z }, controls.current.doorOpen);
     if (route.length) {
       controls.current.route = route;
       controls.current.targetExhibit = null;
     }
-  }, [camera, gl, controls, colliders, exhibition]);
+  }, [camera, gl, controls, colliders, exhibition, door, onDoorClick]);
   const orbit = useOrbitCamera(cameraEnabled, onGroundClick);
   const state = useRef<{
-    animation: string;
     nearest: string | null;
-  }>({ animation: "", nearest: null });
+    doorNear: boolean;
+  }>({ nearest: null, doorNear: false });
   const vectors = useMemo(
     () => ({
       target: new Vector3(),
@@ -137,7 +136,7 @@ export function Player({
       : cameraRelativeMovement(x, z, orbit.current.yaw);
     const remaining = Math.hypot(movement.x, movement.z);
     const travelTime = waypoint ? Math.min(dt, remaining / layout.speed) : dt;
-    const next = movePlayer(pos.current, movement.x, movement.z, travelTime);
+    const next = movePlayer(pos.current, movement.x, movement.z, travelTime, input.doorOpen);
     if (waypoint && Math.hypot(next.x - waypoint.x, next.z - waypoint.z) < 0.001) input.route.shift();
     const moving =
       Math.hypot(next.x - pos.current.x, next.z - pos.current.z) > 0.0001;
@@ -146,6 +145,11 @@ export function Player({
       input.targetExhibit = null;
     }
     pos.current = next;
+    const doorNear = Math.hypot(next.x, next.z) <= 2.3;
+    if (doorNear !== state.current.doorNear) {
+      state.current.doorNear = doorNear;
+      onDoorNear(doorNear);
+    }
     if (destination.current) {
       const goal = input.route.at(-1);
       destination.current.visible = !!goal;
@@ -164,12 +168,7 @@ export function Player({
         onView(id);
       }
     }
-    const name = moving ? "walk" : "idle";
-    if (name !== state.current.animation) {
-      actions[state.current.animation]?.fadeOut(0.18);
-      actions[name]?.reset().fadeIn(0.18).play();
-      state.current.animation = name;
-    }
+    animation.current = moving ? "walk" : "idle";
     if (root.current) {
       root.current.position.set(next.x, 0, next.z);
       if (moving) {
@@ -199,7 +198,9 @@ export function Player({
       desired.copy(target).addScaledVector(direction, distance);
     }
     // Apply collision-safe camera directly; easing can briefly pass through a wall.
-    model.scene.visible = !input.viewing && desired.distanceTo(target) >= 1.8;
+    const visible = !input.viewing && desired.distanceTo(target) >= 1.8;
+    if (root.current) root.current.visible = visible;
+    if (nameTag.current) nameTag.current.hidden = !visible;
     camera.position.copy(desired);
     camera.lookAt(target);
     if (marker.current) {
@@ -218,9 +219,10 @@ export function Player({
       rotation={[0, Math.PI, 0]}
       position={[0, 0, layout.spawn.z]}
     >
-      <group position={[0, model.offset, 0]} scale={model.scale}>
-        <primitive object={model.scene} />
-      </group>
+      <Html center position={[0, 1.85, 0]} zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
+        <span ref={nameTag} className="player-name">{nickname}</span>
+      </Html>
+      <CharacterModel key={gltf.scene.uuid} gltf={gltf} animation={animation} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
         <circleGeometry args={[0.32, 24]} />
         <meshBasicMaterial color="#392f26" transparent opacity={0.25} />
@@ -228,4 +230,44 @@ export function Player({
     </group>
     </>
   );
+}
+
+function CharacterModel({ gltf, animation }: { gltf: GLTF; animation: MutableRefObject<string> }) {
+  const model = useMemo(() => {
+    const scene = clone(gltf.scene);
+    scene.traverse((o) => {
+      if (o instanceof Mesh) {
+        o.castShadow = true;
+        const materials = Array.isArray(o.material) ? o.material : [o.material];
+        materials.forEach((m) => {
+          if (m.map) {
+            m.map.magFilter = NearestFilter;
+            m.map.needsUpdate = true;
+          }
+        });
+      }
+    });
+    const box = new Box3().setFromObject(scene);
+    const scale = 1.55 / (box.max.y - box.min.y);
+    return { scene, scale, offset: -box.min.y * scale };
+  }, [gltf.scene]);
+  const root = useRef<Group>(null);
+  const { actions } = useAnimations(gltf.animations, root);
+  useEffect(() => () => {
+    model.scene.traverse(object => {
+      if (object instanceof SkinnedMesh) object.skeleton.dispose();
+    });
+  }, [model]);
+  const previous = useRef("");
+  useFrame(() => {
+    const name = animation.current;
+    if (previous.current === name) return;
+    actions[previous.current]?.fadeOut(0.18);
+    actions[name]?.reset().fadeIn(0.18).play();
+    previous.current = name;
+  });
+  return <group ref={root} position={[0, model.offset, 0]} scale={model.scale}>
+    <primitive object={model.scene} />
+  </group>;
+
 }
