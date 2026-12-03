@@ -77,8 +77,9 @@ try {
   await ready(page);
   await expect(page.locator('.npc-name')).toHaveCount(2);
   const npc = page.locator('[data-npc="npc-1"]');
-  const initialNpcPosition = await npc.getAttribute('data-z');
-  await expect.poll(() => npc.getAttribute('data-z'), { timeout: 15000 }).not.toBe(initialNpcPosition);
+  const npcPosition = () => npc.evaluate(node => `${node.dataset.x}:${node.dataset.z}`);
+  const initialNpcPosition = await npcPosition();
+  await expect.poll(npcPosition, { timeout: 15000 }).not.toBe(initialNpcPosition);
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await page.getByLabel('박물관 이름', { exact: true }).fill('새 전시관 이름');
   await page.getByRole('button', { name: '저장', exact: true }).click();
