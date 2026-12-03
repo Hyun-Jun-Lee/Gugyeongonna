@@ -3,233 +3,113 @@ import { Html, useAnimations } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { MutableRefObject, RefObject } from "react";
-import { Box3, Group, Vector2, Vector3, Plane, Raycaster, Mesh, SkinnedMesh, NearestFilter } from "three";
+import { Box3, Group, Vector2, Raycaster, Mesh, SkinnedMesh, NearestFilter, type Object3D } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { layout } from "@/config/museum-layout";
-import { exhibitSlots, nearestExhibit, type ExhibitSlot } from "@/config/exhibits";
+import { exhibitSlots, nearestExhibit } from "@/config/exhibits";
 import { movePlayer, type Position } from "@/config/movement";
 import { findRoute } from "@/config/navigation";
-import { cameraClearance, cameraRelativeMovement, orbitRadius } from "@/config/camera";
-import { useOrbitCamera } from "./useOrbitCamera";
+import { cameraRelativeMovement, type GalleryView } from "@/config/camera";
+import { useGalleryInput } from "./useGalleryInput";
 export type Controls = {
-  keys: Set<string>;
-  paused: boolean;
-  doorOpen: boolean;
-  viewing: ExhibitSlot | null;
-  route: Position[];
-  targetExhibit: string | null;
+  keys: Set<string>; paused: boolean; position: Position;
+  route: Position[]; targetExhibit: string | null;
 };
-export function Player({
-  controls,
-  colliders,
-  exhibition,
-  marker,
-  onReady,
-  onNearest,
-  onView,
-  cameraEnabled,
-  gltf,
-  nickname,
-  door,
-  onDoorClick,
-  onDoorNear,
-}: {
-  controls: MutableRefObject<Controls>;
-  colliders: RefObject<Group | null>;
-  exhibition: RefObject<Group | null>;
-  marker: RefObject<HTMLSpanElement | null>;
-  onReady: () => void;
-  onNearest: (id: string | null) => void;
-  onView: (id: string) => void;
-  cameraEnabled: boolean;
-  gltf: GLTF;
-  nickname: string;
-  door: RefObject<Group | null>;
-  onDoorClick: () => void;
-  onDoorNear: (near: boolean) => void;
+function pickable(object: Object3D) {
+  let node: Object3D | null = object;
+  while (node) {
+    if (!node.visible || node.userData.faded || node.userData.noPick) return false;
+    node = node.parent;
+  }
+  return true;
+}
+export function Player({ controls, scene, view, onReady, onNearest, onTravel, onNotice, onIntroduction, enabled, gltf, nickname }: {
+  controls: MutableRefObject<Controls>; scene: RefObject<Group | null>; view: RefObject<GalleryView>;
+  onReady: () => void; onNearest: (id: string | null) => void; onTravel: (id: string | null) => void;
+  onNotice: (notice: string) => void; onIntroduction: () => void; enabled: boolean; gltf: GLTF; nickname: string;
 }) {
   const root = useRef<Group>(null);
   const nameTag = useRef<HTMLSpanElement>(null);
+  const destination = useRef<Mesh>(null);
   const animation = useRef("idle");
   const { camera, gl } = useThree();
-  const pos = useRef({ ...layout.spawn });
-  const destination = useRef<Mesh>(null);
   const onGroundClick = useCallback((x: number, y: number) => {
-    if (controls.current.paused) return;
+    if (controls.current.paused || !scene.current) return;
     const bounds = gl.domElement.getBoundingClientRect();
-    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2((x - bounds.left) / bounds.width * 2 - 1, 1 - (y - bounds.top) / bounds.height * 2), camera);
-    colliders.current?.updateWorldMatrix(true, true);
-    exhibition.current?.updateWorldMatrix(true, true);
-    const artHit = exhibition.current && ray.intersectObjects(exhibition.current.children, true)[0];
-    const wallHit = colliders.current && ray.intersectObjects(colliders.current.children, true)[0];
-    const doorHit = door.current && ray.intersectObjects(door.current.children, true)[0];
-    if (!controls.current.doorOpen && doorHit && (!wallHit || doorHit.distance <= wallHit.distance + 0.001)) {
-      onDoorClick();
-      return;
-    }
-    if (artHit && (!wallHit || artHit.distance < wallHit.distance)) {
-      let object = artHit.object;
-      while (!object.userData.exhibitSlotId && object.parent) object = object.parent;
-      const slot = exhibitSlots.find(item => item.id === object.userData.exhibitSlotId);
-      if (slot) {
-        const route = findRoute(pos.current, slot.approach, controls.current.doorOpen);
-        if (route.length) {
-          controls.current.route = route;
-          controls.current.targetExhibit = slot.id;
-        }
-      }
-      return;
-    }
-    const point = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
-    if (!point) return;
-    // Never select hidden floor through a wall, ceiling, or bench.
-    ray.far = ray.ray.origin.distanceTo(point) - 0.03;
-    colliders.current?.updateWorldMatrix(true, true);
-    if (colliders.current && ray.intersectObjects(colliders.current.children, true).length) return;
-    const route = findRoute(pos.current, { x: point.x, z: point.z }, controls.current.doorOpen);
-    if (route.length) {
-      controls.current.route = route;
-      controls.current.targetExhibit = null;
-    }
-  }, [camera, gl, controls, colliders, exhibition, door, onDoorClick]);
-  const orbit = useOrbitCamera(cameraEnabled, onGroundClick);
-  const state = useRef<{
-    nearest: string | null;
-    doorNear: boolean;
-  }>({ nearest: null, doorNear: false });
-  const vectors = useMemo(
-    () => ({
-      target: new Vector3(),
-      desired: new Vector3(),
-      direction: new Vector3(),
-      ray: new Raycaster(),
-    }),
-    [],
-  );
-  useEffect(() => {
-    onReady();
-    return () => {
-      controls.current.keys.clear();
-    };
-  }, [onReady, controls]);
+    scene.current.updateWorldMatrix(true, true);
+    const hit = ray.intersectObjects(scene.current.children, true).find(item => pickable(item.object));
+    if (!hit) return;
+    let object = hit.object;
+    while (!object.userData.exhibitSlotId && !object.userData.action && object.parent && object !== scene.current) object = object.parent;
+    if (object.userData.action === "exhibition-intro") { onIntroduction(); return; }
+    const slot = exhibitSlots.find(item => item.id === object.userData.exhibitSlotId);
+    if (!slot && !hit.object.userData.ground) return;
+    const route = findRoute(controls.current.position, slot?.approach ?? { x: hit.point.x, z: hit.point.z });
+    if (!route.length) { onNotice("이곳으로는 이동할 수 없어요. 빈 바닥을 선택해 주세요."); return; }
+    controls.current.route = route;
+    controls.current.targetExhibit = slot?.id ?? null;
+    onTravel(slot?.id ?? null);
+    onNotice("");
+  }, [camera, gl, controls, scene, onTravel, onNotice, onIntroduction]);
+  useGalleryInput(enabled, onGroundClick, view);
+  const previous = useRef<{ nearest: string | null; travelling: boolean }>({ nearest: null, travelling: false });
+  useEffect(() => { onReady(); }, [onReady]);
   useFrame((_, delta) => {
     const input = controls.current;
-    const dt = Math.min(delta, 0.05);
-    const x = input.paused
-      ? 0
-      : Number(input.keys.has("KeyD") || input.keys.has("ArrowRight")) -
-        Number(input.keys.has("KeyA") || input.keys.has("ArrowLeft"));
-    const z = input.paused
-      ? 0
-      : Number(input.keys.has("KeyS") || input.keys.has("ArrowDown")) -
-        Number(input.keys.has("KeyW") || input.keys.has("ArrowUp"));
-    if (input.paused || x || z) {
-      input.route = [];
-      input.targetExhibit = null;
-    }
+    const x = input.paused ? 0 : Number(input.keys.has("KeyD") || input.keys.has("ArrowRight")) - Number(input.keys.has("KeyA") || input.keys.has("ArrowLeft"));
+    const z = input.paused ? 0 : Number(input.keys.has("KeyS") || input.keys.has("ArrowDown")) - Number(input.keys.has("KeyW") || input.keys.has("ArrowUp"));
+    if (input.paused || x || z) { input.route = []; input.targetExhibit = null; }
     const waypoint = input.route[0];
-    const movement = waypoint
-      ? { x: waypoint.x - pos.current.x, z: waypoint.z - pos.current.z }
-      : cameraRelativeMovement(x, z, orbit.current.yaw);
+    const movement = waypoint ? { x: waypoint.x - input.position.x, z: waypoint.z - input.position.z } : cameraRelativeMovement(x, z);
     const remaining = Math.hypot(movement.x, movement.z);
-    const travelTime = waypoint ? Math.min(dt, remaining / layout.speed) : dt;
-    const next = movePlayer(pos.current, movement.x, movement.z, travelTime, input.doorOpen);
+    const dt = Math.min(delta, 0.05, waypoint ? remaining / layout.speed : Infinity);
+    const next = movePlayer(input.position, movement.x, movement.z, dt);
+    const moving = Math.hypot(next.x - input.position.x, next.z - input.position.z) > 0.0001;
     if (waypoint && Math.hypot(next.x - waypoint.x, next.z - waypoint.z) < 0.001) input.route.shift();
-    const moving =
-      Math.hypot(next.x - pos.current.x, next.z - pos.current.z) > 0.0001;
     if (waypoint && remaining > 0.001 && !moving && dt > 0) {
-      input.route = [];
-      input.targetExhibit = null;
+      input.route = []; input.targetExhibit = null;
+      onNotice("길이 막혀 있어요. 다른 위치를 선택해 주세요.");
     }
-    pos.current = next;
-    const doorNear = Math.hypot(next.x, next.z) <= 2.3;
-    if (doorNear !== state.current.doorNear) {
-      state.current.doorNear = doorNear;
-      onDoorNear(doorNear);
+    input.position = next;
+    const nearest = nearestExhibit(next)?.id ?? null;
+    if (nearest !== previous.current.nearest) { previous.current.nearest = nearest; onNearest(nearest); }
+    if (!input.route.length && (previous.current.travelling || input.targetExhibit)) {
+      input.targetExhibit = null; onTravel(null);
     }
+    previous.current.travelling = input.route.length > 0;
+    const goal = input.route.at(-1);
     if (destination.current) {
-      const goal = input.route.at(-1);
       destination.current.visible = !!goal;
       if (goal) destination.current.position.set(goal.x, 0.025, goal.z);
-    }
-    const nearest = nearestExhibit(next)?.id ?? null;
-    if (nearest !== state.current.nearest) {
-      state.current.nearest = nearest;
-      onNearest(nearest);
-    }
-    if (!input.route.length && input.targetExhibit) {
-      const id = input.targetExhibit;
-      input.targetExhibit = null;
-      if (nearest === id) {
-        input.paused = true;
-        onView(id);
-      }
     }
     animation.current = moving ? "walk" : "idle";
     if (root.current) {
       root.current.position.set(next.x, 0, next.z);
-      if (moving) {
-        const angle = Math.atan2(movement.x, movement.z);
-        root.current.rotation.y = angle;
-      }
+      if (moving) root.current.rotation.y = Math.atan2(movement.x, movement.z);
     }
-    const { target, desired, direction, ray } = vectors;
-    target.set(next.x, 1.65, next.z);
-    const { yaw, pitch } = orbit.current;
-    const horizontal = orbitRadius * Math.cos(pitch);
-    desired.set(
-      next.x + horizontal * Math.sin(yaw),
-      target.y + orbitRadius * Math.sin(pitch),
-      next.z + horizontal * Math.cos(yaw),
-    );
-    if (input.viewing) {
-      const slot = input.viewing;
-      target.set(...slot.position);
-      desired.set(slot.side * 0.4, slot.position[1] + 0.15, slot.position[2]);
-    }
-    direction.subVectors(desired, target);
-    direction.normalize();
-    if (colliders.current) {
-      colliders.current.updateWorldMatrix(true, true);
-      const distance = cameraClearance(target, desired, colliders.current.children, ray);
-      desired.copy(target).addScaledVector(direction, distance);
-    }
-    // Apply collision-safe camera directly; easing can briefly pass through a wall.
-    const visible = !input.viewing && desired.distanceTo(target) >= 1.8;
-    if (root.current) root.current.visible = visible;
-    if (nameTag.current) nameTag.current.hidden = !visible;
-    camera.position.copy(desired);
-    camera.lookAt(target);
-    if (marker.current) {
-      marker.current.style.left = `${50 + (next.x / (layout.halfWidth * 2)) * 76}%`;
-      marker.current.style.top = `${8 + ((next.z + layout.length) / (layout.length + layout.courtyardEnd)) * 84}%`;
+    if (nameTag.current) {
+      nameTag.current.dataset.x = next.x.toFixed(3);
+      nameTag.current.dataset.z = next.z.toFixed(3);
+      nameTag.current.dataset.moving = String(moving);
     }
   });
-  return (
-    <>
+  return <>
     <mesh ref={destination} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.18, 0.24, 32]} />
-      <meshBasicMaterial color="#edcf88" transparent opacity={0.85} depthWrite={false} />
+      <ringGeometry args={[0.2, 0.29, 8]} /><meshBasicMaterial color="#b17735" transparent opacity={0.9} depthWrite={false} />
     </mesh>
-    <group
-      ref={root}
-      rotation={[0, Math.PI, 0]}
-      position={[0, 0, layout.spawn.z]}
-    >
-      <Html center position={[0, 1.85, 0]} zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
+    <group ref={root} position={[layout.spawn.x, 0, layout.spawn.z]}>
+      <Html center position={[0, 1.9, 0]} zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
         <span ref={nameTag} className="player-name">{nickname}</span>
       </Html>
       <CharacterModel key={gltf.scene.uuid} gltf={gltf} animation={animation} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-        <circleGeometry args={[0.32, 24]} />
-        <meshBasicMaterial color="#392f26" transparent opacity={0.25} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <ringGeometry args={[0.31, 0.38, 8]} /><meshBasicMaterial color="#566549" transparent opacity={0.7} />
       </mesh>
     </group>
-    </>
-  );
+  </>;
 }
 
 function CharacterModel({ gltf, animation }: { gltf: GLTF; animation: MutableRefObject<string> }) {

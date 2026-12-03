@@ -9,15 +9,15 @@ const open = () => page.getByRole('button', { name: '설정', exact: true }).cli
 const dialog = page.getByRole('dialog', { name: '설정', exact: true });
 const choice = name => dialog.getByRole('button', { name: new RegExp(`^${name} `) });
 const save = () => dialog.getByRole('button', { name: '저장', exact: true }).click();
-const position = () => page.locator('.map-player').getAttribute('style');
+const position = () => page.locator('.player-name').evaluate(e => e.dataset.x + ':' + e.dataset.z);
 try {
   await mkdir('test-results', { recursive: true });
   await page.addInitScript(() => {
-    localStorage.setItem('gugyeongonna:guide-seen:v1', 'true');
+    localStorage.setItem('gugyeongonna:isometric-guide:v1', 'true');
     localStorage.setItem('gugyeongonna:character:v1', 'character-robot');
   });
   await page.goto('http://localhost:3000');
-  await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
   expect(models).toHaveLength(1); expect(models[0]).toContain('character-robot');
   await page.keyboard.down('w'); await page.waitForTimeout(300); await page.keyboard.up('w');
   await page.mouse.move(600, 400); await page.mouse.down(); await page.mouse.move(650, 410, { steps: 5 }); await page.mouse.up();
@@ -44,18 +44,18 @@ try {
   await choice('좀비').click();
   await page.route('**/character-zombie.glb', route => route.abort());
   await save(); await expect(dialog.getByRole('alert')).toContainText('캐릭터를 불러오지 못했어요');
-  await expect(page.locator('.map-title')).toHaveText('숲길 박물관');
+  await expect(page.locator('.gallery-brand h1')).toHaveText('숲길 박물관');
   await expect(page.locator('.player-name')).toHaveText('관람객');
   await expect(dialog.getByLabel('닉네임', { exact: true })).toHaveValue('밤산책');
   await page.unroute('**/character-zombie.glb');
   await save(); await expect(dialog).not.toBeVisible();
-  await expect(page.locator('.map-title')).toHaveText('별빛 박물관');
+  await expect(page.locator('.gallery-brand h1')).toHaveText('별빛 박물관');
   await expect(page.locator('.player-name')).toHaveText('밤산책');
   expect(await position()).toBe(before);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gugyeongonna:settings:v1')))).toEqual({ museumName: '별빛 박물관', nickname: '밤산책', characterId: 'character-zombie' });
   await page.screenshot({ path: 'test-results/settings-applied.png' });
-  await page.reload(); await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('.map-title')).toHaveText('별빛 박물관');
+  await page.reload(); await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
+  await expect(page.locator('.gallery-brand h1')).toHaveText('별빛 박물관');
   await open(); await expect(choice('좀비')).toHaveAttribute('aria-pressed', 'true');
   let release;
   const gate = new Promise(resolve => { release = resolve; });
@@ -65,7 +65,7 @@ try {
   await save(); await expect(dialog.getByRole('button', { name: '저장 중…' })).toBeDisabled();
   await page.keyboard.press('Escape'); release();
   await page.waitForTimeout(700);
-  await expect(page.locator('.map-title')).toHaveText('별빛 박물관');
+  await expect(page.locator('.gallery-brand h1')).toHaveText('별빛 박물관');
   await open(); await expect(choice('좀비')).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'test-results/settings-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -87,7 +87,7 @@ try {
   await restricted.getByLabel('박물관 이름', { exact: true }).fill('임시 박물관');
   await restricted.getByRole('button', { name: '저장', exact: true }).click();
   await expect(restricted.getByRole('dialog', { name: '설정' }).getByRole('alert')).toContainText('브라우저에 저장하지 못했어요');
-  await expect(restricted.locator('.map-title')).toHaveText('임시 박물관');
+  await expect(restricted.locator('.gallery-brand h1')).toHaveText('임시 박물관');
   await restricted.close();
   expect(errors).toEqual([]);
   console.log('Settings: legacy migration, draft/cancel, input keys, validation, atomic save, failure/retry, reload, cancellation during loading, mobile, blocked storage passed');

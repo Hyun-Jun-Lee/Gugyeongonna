@@ -4,15 +4,20 @@ import { TextureLoader, SRGBColorSpace, Texture } from "three";
 import type { Artwork } from "@/types/artwork";
 import { WallLabel } from "./WallLabel";
 import { fitArtwork, type ExhibitSlot } from "@/config/exhibits";
+import type { Appearance } from "@/config/museum-appearance";
+import { framePalettes } from "@/config/appearance-palette";
 export function ArtworkFrame({
   artwork,
   slot,
   active,
+  frame,
 }: {
   artwork: Artwork;
   slot: ExhibitSlot;
   active: boolean;
+  frame: Appearance["frame"];
 }) {
+  const palette = framePalettes[frame];
   const [texture, setTexture] = useState<Texture | null>(null);
   useEffect(() => {
     let disposed = false;
@@ -46,11 +51,12 @@ export function ArtworkFrame({
         <planeGeometry args={[width + 0.16, height + 0.16]} />
         <meshBasicMaterial color="#5b5547" transparent opacity={0.15} depthWrite={false} />
       </mesh>
-      <mesh>
+      <mesh name={`frame-${slot.id}`}>
         <boxGeometry args={[width + 0.1, height + 0.1, 0.08]} />
         <meshStandardMaterial
-          color={active ? "#998568" : "#70634f"}
-          roughness={0.85}
+          color={active ? palette.active : palette.color}
+          roughness={palette.roughness}
+          metalness={palette.metalness}
         />
       </mesh>
       <mesh position={[0, 0, 0.045]}>

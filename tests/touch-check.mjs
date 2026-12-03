@@ -1,0 +1,37 @@
+import { chromium, expect } from "@playwright/test";
+import { OrthographicCamera, Vector3 } from "three";
+import { defaultView, fitGalleryCamera } from "../src/config/camera.ts";
+const browser=await chromium.launch({channel:"chrome",headless:true});
+const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+const errors=[];
+page.on("pageerror",e=>errors.push(e.message));
+const player=page.locator(".player-name");
+const position=()=>player.evaluate(e=>({x:Number(e.dataset.x),z:Number(e.dataset.z)}));
+try {
+  await page.addInitScript(()=>localStorage.setItem("gugyeongonna:isometric-guide:v1","true"));
+  await page.goto("http://localhost:3000",{waitUntil:"networkidle"});
+  await expect(page.locator("main")).toHaveAttribute("aria-busy","false",{timeout:30000});
+  const canvas=await page.locator("canvas").boundingBox(), camera=new OrthographicCamera(-1,1,1,-1,.1,150);
+  fitGalleryCamera(camera,canvas.width,canvas.height,defaultView());
+  const target=new Vector3(-1,.008,-2).project(camera);
+  await page.touchscreen.tap(canvas.x+(target.x+1)*canvas.width/2,canvas.y+(1-target.y)*canvas.height/2);
+  await expect.poll(async()=>{const p=await position();return Math.hypot(p.x+1,p.z+2);},{timeout:15000}).toBeLessThan(.04);
+  const before=await position(), box=await player.boundingBox();
+  const cdp=await page.context().newCDPSession(page),cx=canvas.x+canvas.width/2,cy=canvas.y+canvas.height/2;
+  const points=gap=>[{id:0,x:cx-gap,y:cy},{id:1,x:cx+gap,y:cy}];
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:points(25)});
+  for(const gap of [30,40,50,60]) await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:points(gap)});
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await expect.poll(async()=>Math.abs((await player.boundingBox()).x-box.x)).toBeGreaterThan(10);
+  expect(await position()).toEqual(before);
+  await page.screenshot({path:"test-results/isometric-touch-zoom.png"});
+  await page.getByRole("button",{name:"전체 보기",exact:true}).tap();
+  await expect.poll(async()=>Math.abs((await player.boundingBox()).x-box.x)).toBeLessThan(1);
+  await cdp.detach();
+  await page.setViewportSize({width:667,height:375});
+  await expect(page.getByRole("button",{name:"전체 보기",exact:true})).toBeInViewport();
+  expect((await page.locator("canvas").boundingBox()).height).toBeGreaterThan(200);
+  await page.screenshot({path:"test-results/isometric-mobile-landscape.png"});
+  expect(errors).toEqual([]);
+  console.log("Passed: real touch tap movement, two-finger pinch without unintended walking, reset, small landscape layout.");
+} finally {await browser.close();}

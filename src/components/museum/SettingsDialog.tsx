@@ -61,7 +61,7 @@ export function SettingsDialog({ settings, pending, onSave, onClose }: {
           <input id="museum-name" ref={museumInput} value={draft.museumName} autoComplete="off"
             aria-invalid={submitted && !!museumError} aria-describedby="museum-name-help"
             onChange={event => edit({ museumName: event.target.value })} />
-          <small id="museum-name-help">{submitted && museumError ? museumError : "입구 간판과 미니맵에 표시됩니다. 최대 16자"}</small>
+          <small id="museum-name-help">{submitted && museumError ? museumError : "박물관 제목과 입구에 표시됩니다. 최대 16자"}</small>
         </div>
         <div className="settings-field">
           <label htmlFor="nickname">닉네임</label>
