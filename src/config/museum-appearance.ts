@@ -56,11 +56,19 @@ export function applyTheme(appearance: Appearance, id: ThemeId): Appearance {
 export function matchingTheme(appearance: Appearance): ThemeId | null {
   return themes.find(theme => styleKeys.every(key => theme.style[key] === appearance[key]))?.id ?? null;
 }
-export function readAppearance(storage: Pick<Storage, "getItem">): Appearance {
-  try { return normalizeAppearance(JSON.parse(storage.getItem(appearanceStorageKey) ?? "null")); }
-  catch { return normalizeAppearance(null); }
+export const galleryAppearanceKey = (roomId: string) => `gugyeongonna:gallery:${roomId}:appearance:v1`;
+export function readAppearance(storage: Pick<Storage, "getItem">, roomId?: string, fallback: Appearance = defaultAppearance): Appearance {
+  try {
+    const saved = storage.getItem(roomId ? galleryAppearanceKey(roomId) : appearanceStorageKey);
+    if (saved !== null) return normalizeAppearance(JSON.parse(saved));
+    if (roomId === "101") {
+      const legacy = storage.getItem(appearanceStorageKey);
+      if (legacy !== null) return normalizeAppearance(JSON.parse(legacy));
+    }
+  } catch { /* Corrupt or unavailable storage must not prevent viewing a room. */ }
+  return normalizeAppearance(fallback);
 }
-export function writeAppearance(storage: Pick<Storage, "setItem">, appearance: Appearance): boolean {
-  try { storage.setItem(appearanceStorageKey, JSON.stringify(normalizeAppearance(appearance))); return true; }
+export function writeAppearance(storage: Pick<Storage, "setItem">, appearance: Appearance, roomId?: string): boolean {
+  try { storage.setItem(roomId ? galleryAppearanceKey(roomId) : appearanceStorageKey, JSON.stringify(normalizeAppearance(appearance))); return true; }
   catch { return false; }
 }

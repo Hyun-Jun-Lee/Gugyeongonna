@@ -1,3 +1,4 @@
+import { enterGallery, museumUrl } from "./museum-helpers.mjs";
 import { chromium, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -10,14 +11,16 @@ const dialog = page.getByRole('dialog', { name: '설정', exact: true });
 const choice = name => dialog.getByRole('button', { name: new RegExp(`^${name} `) });
 const save = () => dialog.getByRole('button', { name: '저장', exact: true }).click();
 const position = () => page.locator('.player-name').evaluate(e => e.dataset.x + ':' + e.dataset.z);
+let release;
 try {
   await mkdir('test-results', { recursive: true });
   await page.addInitScript(() => {
     localStorage.setItem('gugyeongonna:isometric-guide:v1', 'true');
     localStorage.setItem('gugyeongonna:character:v1', 'character-robot');
   });
-  await page.goto('http://localhost:3000');
+  await page.goto(museumUrl); await enterGallery(page);
   await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
+  console.log('Settings: entered gallery');
   expect(models).toHaveLength(1); expect(models[0]).toContain('character-robot');
   await page.keyboard.down('w'); await page.waitForTimeout(300); await page.keyboard.up('w');
   await page.mouse.move(600, 400); await page.mouse.down(); await page.mouse.move(650, 410, { steps: 5 }); await page.mouse.up();
@@ -34,6 +37,7 @@ try {
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('button', { name: '설정', exact: true })).toBeFocused();
   await expect(page.locator('.player-name')).toHaveText('관람객');
+  console.log('Settings: cancel/focus passed');
   await open(); await expect(choice('로봇')).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByLabel('박물관 이름', { exact: true }).fill('  '); await save();
   await expect(dialog.getByLabel('박물관 이름', { exact: true })).toHaveAttribute('aria-invalid', 'true');
@@ -47,22 +51,25 @@ try {
   await expect(page.locator('.gallery-brand h1')).toHaveText('숲길 박물관');
   await expect(page.locator('.player-name')).toHaveText('관람객');
   await expect(dialog.getByLabel('닉네임', { exact: true })).toHaveValue('밤산책');
+  console.log('Settings: failed model handled');
   await page.unroute('**/character-zombie.glb');
   await save(); await expect(dialog).not.toBeVisible();
   await expect(page.locator('.gallery-brand h1')).toHaveText('별빛 박물관');
   await expect(page.locator('.player-name')).toHaveText('밤산책');
   expect(await position()).toBe(before);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gugyeongonna:settings:v1')))).toEqual({ museumName: '별빛 박물관', nickname: '밤산책', characterId: 'character-zombie' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gugyeongonna:visitor:v1')))).toEqual({ nickname: '밤산책', characterId: 'character-zombie' });
+  expect(await page.evaluate(() => localStorage.getItem('gugyeongonna:gallery:101:name:v1'))).toBe('별빛 박물관');
   await page.screenshot({ path: 'test-results/settings-applied.png' });
-  await page.reload(); await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
+  console.log('Settings: save passed');
+  await page.reload(); await enterGallery(page); await expect(page.locator('.museum-shell')).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
   await expect(page.locator('.gallery-brand h1')).toHaveText('별빛 박물관');
   await open(); await expect(choice('좀비')).toHaveAttribute('aria-pressed', 'true');
-  let release;
+  console.log('Settings: reload passed');
   const gate = new Promise(resolve => { release = resolve; });
   await page.route('**/character-alien.glb', async route => { await gate; await route.continue(); });
   await choice('외계인').click();
   await dialog.getByLabel('박물관 이름', { exact: true }).fill('취소할 이름');
-  await save(); await expect(dialog.getByRole('button', { name: '저장 중…' })).toBeDisabled();
+  await save(); console.log('Settings: pending load'); await expect(dialog.getByRole('button', { name: '저장 중…' })).toBeDisabled();
   await page.keyboard.press('Escape'); release();
   await page.waitForTimeout(700);
   await expect(page.locator('.gallery-brand h1')).toHaveText('별빛 박물관');
@@ -75,20 +82,34 @@ try {
   await choice('좀비').scrollIntoViewIfNeeded();
   await expect(dialog.getByRole('button', { name: '저장', exact: true })).toBeInViewport();
   await dialog.getByRole('button', { name: '취소', exact: true }).click();
+  console.log('Settings: pending cancel/mobile passed');
   const restricted = await browser.newPage();
   restricted.on('pageerror', e => errors.push(e.message));
   await restricted.addInitScript(() => {
     Storage.prototype.getItem = () => { throw new Error('blocked'); };
     Storage.prototype.setItem = () => { throw new Error('blocked'); };
   });
-  await restricted.goto('http://localhost:3000');
+  await restricted.goto(museumUrl);
   await restricted.getByRole('button', { name: '알겠어요' }).click();
+  await enterGallery(restricted);
   await restricted.getByRole('button', { name: '설정', exact: true }).click();
   await restricted.getByLabel('박물관 이름', { exact: true }).fill('임시 박물관');
   await restricted.getByRole('button', { name: '저장', exact: true }).click();
   await expect(restricted.getByRole('dialog', { name: '설정' }).getByRole('alert')).toContainText('브라우저에 저장하지 못했어요');
   await expect(restricted.locator('.gallery-brand h1')).toHaveText('임시 박물관');
+  await restricted.getByRole('dialog', { name: '설정', exact: true }).getByRole('button', { name: '닫기', exact: true }).click();
+  await restricted.getByRole('button', { name: '로비 출구 앞으로', exact: true }).click();
+  await expect(restricted.locator('main')).toHaveAttribute('data-space', 'lobby', { timeout: 20000 });
+  await expect(restricted.getByRole('button', { name: /^101관 임시 박물관.*앞으로 이동$/ })).toBeVisible();
+  await enterGallery(restricted);
+  await expect(restricted.locator('.gallery-brand h1')).toHaveText('임시 박물관');
   await restricted.close();
   expect(errors).toEqual([]);
   console.log('Settings: legacy migration, draft/cancel, input keys, validation, atomic save, failure/retry, reload, cancellation during loading, mobile, blocked storage passed');
-} finally { await browser.close(); }
+} catch (error) {
+  for (const [index, activePage] of browser.contexts().flatMap(context => context.pages()).entries()) {
+    await activePage.screenshot({ path: 'test-results/settings-failure-' + index + '.png' }).catch(() => {});
+    console.error('Settings failure page', index, await activePage.locator('body').innerText().catch(() => 'unavailable'));
+  }
+  throw error;
+} finally { release?.(); await browser.close(); }

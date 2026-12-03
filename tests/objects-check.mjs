@@ -1,3 +1,4 @@
+import { enterGallery, museumUrl } from "./museum-helpers.mjs";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { OrthographicCamera, Vector3 } from "three";
@@ -20,7 +21,8 @@ const point = async (x, y, z) => {
 try {
   await mkdir("test-results", { recursive: true });
   await page.addInitScript(() => localStorage.setItem("gugyeongonna:isometric-guide:v1", "true"));
-  await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
+  await page.goto(museumUrl, { waitUntil: "networkidle" });
+  await enterGallery(page);
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false", { timeout: 30000 });
   await page.screenshot({ path: "test-results/museum-objects-desktop.png" });
 

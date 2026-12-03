@@ -1,3 +1,4 @@
+import { enterGallery, museumUrl } from "./museum-helpers.mjs";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
@@ -7,7 +8,7 @@ page.setDefaultTimeout(15000);
 const errors = [], models = [];
 page.on("pageerror", error => errors.push(error.message));
 page.on("request", request => { if (request.url().endsWith(".glb")) models.push(request.url()); });
-const storageKey = "gugyeongonna:appearance:v1";
+const storageKey = "gugyeongonna:gallery:101:appearance:v1";
 const dialog = page.getByRole("dialog", { name: "공간 수정", exact: true });
 const open = () => page.getByRole("button", { name: "공간 수정", exact: true }).click();
 const theme = name => dialog.getByRole("button", { name: new RegExp(`^${name}`) });
@@ -59,7 +60,7 @@ async function layoutCheck(name) {
 try {
   await mkdir("test-results", { recursive: true });
   await page.addInitScript(() => localStorage.setItem("gugyeongonna:isometric-guide:v1", "true"));
-  await page.goto("http://localhost:3000", { waitUntil: "networkidle" }); await ready();
+  await page.goto(museumUrl, { waitUntil: "networkidle" }); await enterGallery(page); await ready();
   console.log("Appearance check: ready");
   const initial = await scene(), modelCount = models.length;
   await page.getByRole("button", { name: "확대", exact: true }).click();
@@ -122,7 +123,7 @@ try {
   await expect(dialog.locator(".space-custom")).toHaveText("사용자 지정");
   await save(); await expect(dialog).not.toBeVisible();
   expect((await stored()).wall).toBe("ivory");
-  await page.reload({ waitUntil: "networkidle" }); await ready();
+  await page.reload({ waitUntil: "networkidle" }); await enterGallery(page); await ready();
   console.log("Appearance check: persistence");
   expect((await scene()).wall).toBe("e8e7df");
   expect((await scene()).sculptures.every(item => item.type === "ring")).toBe(true);
@@ -136,17 +137,17 @@ try {
   // A failed write applies to this visit; closing and reloading have different outcomes.
   await page.evaluate(() => {
     window.originalSetItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) { if (key === "gugyeongonna:appearance:v1") throw new Error("quota"); return window.originalSetItem.call(this, key, value); };
+    Storage.prototype.setItem = function(key, value) { if (key === "gugyeongonna:gallery:101:appearance:v1") throw new Error("quota"); return window.originalSetItem.call(this, key, value); };
   });
   await open(); await theme("클래식 박물관").click(); await save();
   await expect(dialog.getByRole("alert")).toContainText("현재 관람에는 적용했지만");
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   expect((await scene()).wall).toBe("56615a"); expect((await stored()).wall).toBe("sage");
-  await page.reload({ waitUntil: "networkidle" }); await ready();
+  await page.reload({ waitUntil: "networkidle" }); await enterGallery(page); await ready();
   expect((await scene()).wall).toBe(initial.wall);
   await page.evaluate(() => {
     window.originalSetItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) { if (key === "gugyeongonna:appearance:v1") throw new Error("quota"); return window.originalSetItem.call(this, key, value); };
+    Storage.prototype.setItem = function(key, value) { if (key === "gugyeongonna:gallery:101:appearance:v1") throw new Error("quota"); return window.originalSetItem.call(this, key, value); };
   });
   await open(); await theme("클래식 박물관").click(); await save();
   await expect(dialog.getByRole("button", { name: "다시 저장", exact: true })).toBeVisible();

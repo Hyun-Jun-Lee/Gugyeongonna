@@ -4,7 +4,8 @@ import { characters } from "@/data/characters";
 import { nameError, nameLimits, type MuseumSettings } from "@/config/museum-settings";
 import type { SaveResult } from "./useMuseumSettings";
 
-export function SettingsDialog({ settings, pending, onSave, onClose }: {
+export function SettingsDialog({ settings, pending, onSave, onClose, canRename = true }: {
+  canRename?: boolean;
   settings: MuseumSettings; pending: boolean;
   onSave: (draft: MuseumSettings) => Promise<SaveResult>; onClose: () => void;
 }) {
@@ -15,7 +16,7 @@ export function SettingsDialog({ settings, pending, onSave, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const museumInput = useRef<HTMLInputElement>(null), nicknameInput = useRef<HTMLInputElement>(null);
-  const museumError = nameError(draft.museumName, nameLimits.museumName);
+  const museumError = canRename ? nameError(draft.museumName, nameLimits.museumName) : null;
   const nicknameError = nameError(draft.nickname, nameLimits.nickname);
   useLayoutEffect(() => {
     const trigger = document.activeElement as HTMLElement | null;
@@ -56,13 +57,13 @@ export function SettingsDialog({ settings, pending, onSave, onClose }: {
       </div>
       <p className="settings-description">내 박물관의 이름과 함께 걸을 모습을 정해보세요.</p>
       <fieldset className="settings-fields" disabled={pending}>
-        <div className="settings-field">
+        {canRename && <div className="settings-field">
           <label htmlFor="museum-name">박물관 이름</label>
           <input id="museum-name" ref={museumInput} value={draft.museumName} autoComplete="off"
             aria-invalid={submitted && !!museumError} aria-describedby="museum-name-help"
             onChange={event => edit({ museumName: event.target.value })} />
           <small id="museum-name-help">{submitted && museumError ? museumError : "박물관 제목과 입구에 표시됩니다. 최대 16자"}</small>
-        </div>
+        </div>}
         <div className="settings-field">
           <label htmlFor="nickname">닉네임</label>
           <input id="nickname" ref={nicknameInput} value={draft.nickname} autoComplete="nickname"

@@ -1,0 +1,38 @@
+.lift-dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; overflow: auto; background: transparent; color: #e9e2c9; font-family: system-ui, sans-serif; overscroll-behavior: contain; }
+.lift-dialog::backdrop { background: #1d251ac7; backdrop-filter: blur(5px); }
+.lift-cabinet { position: relative; padding: 26px 28px 21px; border: 3px solid #263021; background: #414b36; box-shadow: inset 0 0 0 2px #6b7355, inset 0 0 0 7px #343e2b; }
+.lift-topline { display: flex; justify-content: space-between; align-items: center; margin: 0 0 26px; font: 9px ui-monospace, monospace; letter-spacing: .18em; color: #b4bd98; }
+.lift-topline button { color: #e1e4d0; font: 12px system-ui; background: transparent; border: 0; padding: 7px; cursor: pointer; }
+.lift-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; }
+.lift-pixel-mark { display: grid; place-items: center; color: #273021; background: #b6bf8e; font: bold 29px ui-monospace,monospace; width: 40px; height: 40px; box-shadow: 3px 0 #232d20, 0 3px #232d20; }
+.lift-kicker { font: 9px ui-monospace, monospace; letter-spacing: .14em; color: #b6bf9d; }
+.lift-heading h2 { font-size: 19px; font-weight: 600; letter-spacing: -.05em; margin: 5px 0 0; color: #f4efd9; }
+.lift-current { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 12px; font-size: 11px; color: #c4cbae; }
+.lift-current > span { display: flex; align-items: center; gap: 7px; }
+.lift-current i { width: 5px; height: 5px; background: #c3d992; box-shadow: 0 0 7px #c3d94760; }
+.lift-current strong { font: bold 21px ui-monospace, monospace; letter-spacing: .04em; color: #d1ddab; }
+.lift-current small { font-size: 11px; }
+.lift-screen { border: 3px solid #222b20; background: #171f18; box-shadow: 0 2px #75805c, inset 0 0 0 1px #63724c; }
+.lift-screen-edge { display: flex; justify-content: space-between; align-items: center; height: 23px; padding: 0 12px; background: repeating-linear-gradient(90deg,#526546 0 4px,#35452f 4px 8px); color: #c4d6a1; font: 8px ui-monospace,monospace; letter-spacing: .16em; text-shadow: 1px 1px #24321e; }
+.lift-scroll-hint { text-align: center; font-size: 10px; color: #9caa89; margin: 13px 0 10px; }
+.lift-floor-scroll { height: 237px; overflow-y: auto; padding: 4px 12px 14px; overscroll-behavior: contain; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: #7f8d60 #202b20; }
+.lift-floor { display: block; width: 100%; min-height: 153px; text-align: left; padding: 17px 17px 15px; margin-bottom: 10px; border: 1px solid #53603f; border-top: 3px solid #65734b; background: repeating-linear-gradient(0deg, #273324 0 2px, #2b3727 2px 4px); color: #aebc97; cursor: pointer; scroll-snap-align: center; box-shadow: 3px 3px 0 #101910; transition: border-color .15s, background-color .15s; }
+.lift-floor:hover { border-color: #d2bd79; }
+.lift-floor.is-selected { color: #f3d795; border-color: #bb9c56; background: repeating-linear-gradient(0deg,#504627 0 2px,#544a2b 2px 4px); box-shadow: 3px 3px 0 #101910, inset 3px 0 #d3b76b; }
+.lift-floor-top { display: flex; justify-content: space-between; font: 8px ui-monospace,monospace; letter-spacing: .1em; }
+.lift-floor-main { display: flex; align-items: baseline; gap: 18px; margin: 14px 0 12px; }
+.lift-floor-main strong { font: bold 39px ui-monospace,monospace; letter-spacing: -.06em; text-shadow: 2px 2px #121b12; }
+.lift-floor-main small { font-size: 15px; letter-spacing: 0; }
+.lift-floor-main > span { font-size: 13px; font-weight: 600; }
+.lift-floor-description { display: block; font-size: 10px; line-height: 1.6; opacity: .8; }
+.lift-destination { display: flex; justify-content: space-between; padding: 19px 0 13px; font-size: 11px; color: #c1c8aa; }
+.lift-destination strong { font-weight: 500; color: #f0e8c5; }
+.lift-go { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 17px; border: 1px solid #dfc78b; background: #ccaf69; color: #2e3424; font: 600 13px system-ui; box-shadow: 3px 3px #242e20; cursor: pointer; }
+.lift-go:disabled { background: #535e43; border-color: #717d58; color: #bcc4a5; cursor: default; }
+.lift-footnote { margin: 15px 0 0; color: #afb99a; font-size: 10px; line-height: 1.6; text-align: center; }
+.lift-dialog button:focus-visible { outline: 2px solid #f5df9b; outline-offset: 3px; }
+.lift-screw { position: absolute; width: 4px; height: 4px; background: #8c9573; box-shadow: 1px 1px #202a1c; }
+.screw-tl { top: 11px; left: 11px; }.screw-tr { top: 11px; right: 11px; }.screw-bl { bottom: 11px; left: 11px; }.screw-br { bottom: 11px; right: 11px; }
+@media (max-width: 480px) { .lift-cabinet { padding: 24px 22px 19px; } .lift-heading h2 { font-size: 18px; } .lift-floor-scroll { height: 217px; } }
+@media (max-height: 650px) { .lift-topline { margin-bottom: 12px; } .lift-heading { margin-bottom: 12px; } .lift-floor-scroll { height: 165px; } .lift-cabinet { padding-top: 17px; } }
+@media (prefers-reduced-motion: reduce) { .lift-floor { transition: none; } .lift-floor-scroll { scroll-behavior: auto; } }

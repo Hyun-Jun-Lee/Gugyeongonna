@@ -6,7 +6,7 @@ import type { MutableRefObject, RefObject } from "react";
 import { Box3, Group, Vector2, Raycaster, Mesh, SkinnedMesh, NearestFilter, type Object3D } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { layout } from "@/config/museum-layout";
+import { gallerySpace, type SpaceDefinition, type InteractionTarget } from "@/config/museum-space";
 import { exhibitSlots, nearestExhibit } from "@/config/exhibits";
 import { movePlayer, type Position } from "@/config/movement";
 import { findRoute } from "@/config/navigation";
@@ -24,11 +24,13 @@ function pickable(object: Object3D) {
   }
   return true;
 }
-export function Player({ controls, scene, view, onReady, onNearest, onTravel, onNotice, onIntroduction, enabled, gltf, nickname }: {
+export function Player({ controls, scene, view, onNearest, onTravel, onNotice, onIntroduction, enabled, gltf, nickname, space = gallerySpace, interactions = [], onInteraction, onPosition }: {
   controls: MutableRefObject<Controls>; scene: RefObject<Group | null>; view: RefObject<GalleryView>;
-  onReady: () => void; onNearest: (id: string | null) => void; onTravel: (id: string | null) => void;
+  space?: SpaceDefinition; interactions?: InteractionTarget[]; onInteraction?: (id: string | null) => void; onPosition?: (position: {x:number;z:number}) => void;
+  onNearest: (id: string | null) => void; onTravel: (id: string | null) => void;
   onNotice: (notice: string) => void; onIntroduction: () => void; enabled: boolean; gltf: GLTF; nickname: string;
 }) {
+  const {layout} = space;
   const root = useRef<Group>(null);
   const nameTag = useRef<HTMLSpanElement>(null);
   const destination = useRef<Mesh>(null);
@@ -43,20 +45,22 @@ export function Player({ controls, scene, view, onReady, onNearest, onTravel, on
     const hit = ray.intersectObjects(scene.current.children, true).find(item => pickable(item.object));
     if (!hit) return;
     let object = hit.object;
-    while (!object.userData.exhibitSlotId && !object.userData.action && object.parent && object !== scene.current) object = object.parent;
+    while (!object.userData.exhibitSlotId && !object.userData.action && !object.userData.interactionId && object.parent && object !== scene.current) object = object.parent;
     if (object.userData.action === "exhibition-intro") { onIntroduction(); return; }
-    const slot = exhibitSlots.find(item => item.id === object.userData.exhibitSlotId);
-    if (!slot && !hit.object.userData.ground) return;
-    const route = findRoute(controls.current.position, slot?.approach ?? { x: hit.point.x, z: hit.point.z });
+    const interaction = interactions.find(item => item.id === object.userData.interactionId);
+    if (interaction?.disabled) { onNotice("전시 준비 중인 관이에요."); return; }
+    const slot = space.id === "gallery" ? exhibitSlots.find(item => item.id === object.userData.exhibitSlotId) : undefined;
+    if (!slot && !interaction && !hit.object.userData.ground) return;
+    const route = findRoute(controls.current.position, interaction?.approach ?? slot?.approach ?? { x: hit.point.x, z: hit.point.z }, space);
     if (!route.length) { onNotice("이곳으로는 이동할 수 없어요. 빈 바닥을 선택해 주세요."); return; }
     controls.current.route = route;
     controls.current.targetExhibit = slot?.id ?? null;
     onTravel(slot?.id ?? null);
     onNotice("");
-  }, [camera, gl, controls, scene, onTravel, onNotice, onIntroduction]);
+  }, [camera, gl, controls, scene, onTravel, onNotice, onIntroduction, interactions, space]);
   useGalleryInput(enabled, onGroundClick, view);
-  const previous = useRef<{ nearest: string | null; travelling: boolean }>({ nearest: null, travelling: false });
-  useEffect(() => { onReady(); }, [onReady]);
+  const previous = useRef<{ nearest: string | null; travelling: boolean; interaction: string | null }>({ nearest: null, travelling: false, interaction: null });
+
   useFrame((_, delta) => {
     const input = controls.current;
     const x = input.paused ? 0 : Number(input.keys.has("KeyD") || input.keys.has("ArrowRight")) - Number(input.keys.has("KeyA") || input.keys.has("ArrowLeft"));
@@ -66,7 +70,7 @@ export function Player({ controls, scene, view, onReady, onNearest, onTravel, on
     const movement = waypoint ? { x: waypoint.x - input.position.x, z: waypoint.z - input.position.z } : cameraRelativeMovement(x, z);
     const remaining = Math.hypot(movement.x, movement.z);
     const dt = Math.min(delta, 0.05, waypoint ? remaining / layout.speed : Infinity);
-    const next = movePlayer(input.position, movement.x, movement.z, dt);
+    const next = movePlayer(input.position, movement.x, movement.z, dt, space);
     const moving = Math.hypot(next.x - input.position.x, next.z - input.position.z) > 0.0001;
     if (waypoint && Math.hypot(next.x - waypoint.x, next.z - waypoint.z) < 0.001) input.route.shift();
     if (waypoint && remaining > 0.001 && !moving && dt > 0) {
@@ -74,7 +78,10 @@ export function Player({ controls, scene, view, onReady, onNearest, onTravel, on
       onNotice("길이 막혀 있어요. 다른 위치를 선택해 주세요.");
     }
     input.position = next;
-    const nearest = nearestExhibit(next)?.id ?? null;
+    onPosition?.(next);
+    const interaction = interactions.find(item => !item.disabled && Math.hypot(next.x-item.approach.x,next.z-item.approach.z) < .85)?.id ?? null;
+    if (interaction !== previous.current.interaction) { previous.current.interaction = interaction; onInteraction?.(interaction); }
+    const nearest = space.id === "gallery" ? nearestExhibit(next)?.id ?? null : null;
     if (nearest !== previous.current.nearest) { previous.current.nearest = nearest; onNearest(nearest); }
     if (!input.route.length && (previous.current.travelling || input.targetExhibit)) {
       input.targetExhibit = null; onTravel(null);

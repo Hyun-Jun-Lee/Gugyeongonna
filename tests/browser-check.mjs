@@ -1,3 +1,4 @@
+import { enterGallery, museumUrl } from "./museum-helpers.mjs";
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { OrthographicCamera, Vector3 } from "three";
@@ -19,10 +20,11 @@ const screenPoint = async (x,y,z) => {
 };
 try {
   await mkdir("test-results",{recursive:true});
-  await page.goto("http://localhost:3000", { waitUntil: "networkidle" });
+  await page.goto(museumUrl, { waitUntil: "networkidle" });
   await expect(page.locator("main")).toHaveAttribute("aria-busy","false",{timeout:60000});
   await expect(page.getByRole("dialog",{name:"작은 박물관을 거닐어 보세요"})).toBeVisible();
   await page.getByRole("button",{name:"알겠어요"}).click();
+  await enterGallery(page);
   await page.screenshot({path:"test-results/isometric-desktop.png"});
   const first=await screenPoint(-1,0,-2);
   await page.mouse.click(first.x,first.y);
@@ -71,6 +73,7 @@ try {
   const stopped=await position(); await page.waitForTimeout(250);
   expect(await position()).toEqual(stopped);
   await page.reload({waitUntil:"networkidle"});
+  await enterGallery(page);
   await expect(page.locator("main")).toHaveAttribute("aria-busy","false");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("dialog")).not.toBeVisible();
