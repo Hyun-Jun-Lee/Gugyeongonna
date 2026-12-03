@@ -24,20 +24,36 @@ export function normalizeSettings(value: unknown): MuseumSettings {
   };
 }
 
-// Keep browser persistence separate from the UI so a future account store can replace it.
-export function readSettings(storage: Pick<Storage, "getItem">): MuseumSettings {
+export const visitorStorageKey = "gugyeongonna:visitor:v1";
+export const galleryNameKey = (roomId: string) => `gugyeongonna:gallery:${roomId}:name:v1`;
+export function readGalleryName(storage: Pick<Storage, "getItem">, roomId: string, fallback = defaultSettings.museumName): string {
   try {
-    const saved = storage.getItem(settingsStorageKey);
-    if (saved) {
-      try { return normalizeSettings(JSON.parse(saved)); } catch { /* Try the previous character preference. */ }
+    const saved = storage.getItem(galleryNameKey(roomId));
+    if (saved !== null) return nameError(saved, nameLimits.museumName) ? fallback : saved.trim();
+    if (roomId === "101") {
+      const legacy = JSON.parse(storage.getItem(settingsStorageKey) ?? "null");
+      if (typeof legacy?.museumName === "string" && !nameError(legacy.museumName, nameLimits.museumName)) return legacy.museumName.trim();
     }
-    return { ...defaultSettings, characterId: validCharacter(storage.getItem(characterStorageKey)) };
-  } catch { return { ...defaultSettings }; }
+  } catch { /* Browser persistence is optional. */ }
+  return fallback;
 }
-
-export function writeSettings(storage: Pick<Storage, "setItem">, settings: MuseumSettings): boolean {
+export function readSettings(storage: Pick<Storage, "getItem">, roomId: string | undefined = "101", fallbackName = defaultSettings.museumName): MuseumSettings {
+  let visitor = { ...defaultSettings };
   try {
-    storage.setItem(settingsStorageKey, JSON.stringify(normalizeSettings(settings)));
+    const saved = storage.getItem(visitorStorageKey) ?? storage.getItem(settingsStorageKey);
+    if (saved) {
+      try { visitor = normalizeSettings(JSON.parse(saved)); }
+      catch { visitor.characterId = validCharacter(storage.getItem(characterStorageKey)); }
+    } else visitor.characterId = validCharacter(storage.getItem(characterStorageKey));
+  } catch { /* Use defaults. */ }
+  return { ...visitor, museumName: roomId ? readGalleryName(storage, roomId, fallbackName) : fallbackName };
+}
+export function writeSettings(storage: Pick<Storage, "setItem">, settings: MuseumSettings, roomId: string | undefined = "101"): boolean {
+  const next = normalizeSettings(settings);
+  try {
+    storage.setItem(visitorStorageKey, JSON.stringify({nickname:next.nickname,characterId:next.characterId}));
+    // Only this fixed demo owner can rename a gallery. Real ownership belongs on the server later.
+    if (roomId === "101") storage.setItem(galleryNameKey(roomId), next.museumName);
     return true;
   } catch { return false; }
 }

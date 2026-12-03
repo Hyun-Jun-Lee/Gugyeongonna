@@ -5,7 +5,8 @@ import { Box3, Group, Material, Mesh, Raycaster, Vector3 } from "three";
 import { layout, obstacles, type Obstacle } from "@/config/museum-layout";
 import type { Appearance } from "@/config/museum-appearance";
 import { furniturePalettes, lightPalettes, wallPalettes, type FurniturePalette } from "@/config/appearance-palette";
-import { artworks } from "@/data/artworks";
+import { artworks as defaultArtworks } from "@/data/artworks";
+import type { Artwork } from "@/types/artwork";
 import { exhibitSlots } from "@/config/exhibits";
 import { ArtworkFrame } from "./ArtworkFrame";
 import { WallLabel } from "./WallLabel";
@@ -19,7 +20,7 @@ function Block({ position, size, color = "#e5e2d7" }: { position: Triple; size: 
     <boxGeometry args={size} /><meshStandardMaterial color={color} roughness={0.92} />
   </mesh>;
 }
-function Partition({ obstacle, controls, activeId, appearance }: { obstacle: Obstacle; controls: RefObject<Controls>; activeId: string | null; appearance: Appearance }) {
+function Partition({ obstacle, controls, activeId, appearance, artworks }: { artworks: Artwork[]; obstacle: Obstacle; controls: RefObject<Controls>; activeId: string | null; appearance: Appearance }) {
   const root = useRef<Group>(null);
   const { camera } = useThree();
   const faded = useRef(false);
@@ -72,7 +73,8 @@ function Bench({ obstacle: o, palette }: { obstacle: Obstacle; palette: Furnitur
     {[-0.7, 0.7].map(x => <Block key={x} position={[o.x + x, 0.2, o.z]} size={[0.12, 0.4, o.depth - 0.1]} color={palette.legs} />)}
   </group>;
 }
-export function Environment({ scene, controls, activeId, museumName, appearance, floorRetry, onFloorError }: {
+export function Environment({ scene, controls, activeId, museumName, appearance, floorRetry, onFloorError, artworks = defaultArtworks }: {
+  artworks?: Artwork[];
   scene: RefObject<Group | null>; controls: RefObject<Controls>; activeId: string | null; museumName: string;
   appearance: Appearance; floorRetry: number; onFloorError: (failed: boolean) => void;
 }) {
@@ -106,7 +108,7 @@ export function Environment({ scene, controls, activeId, museumName, appearance,
       {exhibitSlots.filter(slot => !slot.wallId).map(slot => <ArtworkFrame key={slot.id}
         slot={slot} artwork={artworks.find(art => art.slotId === slot.id)!} active={activeId === slot.id} frame={appearance.frame} />)}
       {obstacles.map(obstacle => obstacle.kind === "partition" ?
-        <Partition key={obstacle.id} obstacle={obstacle} controls={controls} activeId={activeId} appearance={appearance} /> :
+        <Partition key={obstacle.id} obstacle={obstacle} controls={controls} activeId={activeId} appearance={appearance} artworks={artworks} /> :
         obstacle.kind === "bench" ? <Bench key={obstacle.id} obstacle={obstacle} palette={furniture} /> :
         <MuseumObject key={obstacle.id} obstacle={obstacle} palette={furniture}
           sculpture={appearance.sculptures[obstacle.id as keyof Appearance["sculptures"]]} />)}

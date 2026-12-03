@@ -1,3 +1,4 @@
+import { enterGallery, museumUrl } from "./museum-helpers.mjs";
 import { chromium, expect } from "@playwright/test";
 import { exhibitSlots } from "../src/config/exhibits.ts";
 import { mkdir } from "node:fs/promises";
@@ -14,7 +15,8 @@ async function visit(title, slot) {
 try {
   await mkdir("test-results",{recursive:true});
   await page.addInitScript(()=>localStorage.setItem("gugyeongonna:isometric-guide:v1","true"));
-  await page.goto("http://localhost:3000",{waitUntil:"networkidle"});
+  await page.goto(museumUrl,{waitUntil:"networkidle"});
+  await enterGallery(page);
   await expect(page.locator("main")).toHaveAttribute("aria-busy","false");
   await page.keyboard.press("e");
   await expect(page.getByRole("dialog")).not.toBeVisible();
@@ -37,6 +39,7 @@ try {
   await page.keyboard.press("Escape");
   await page.route("**/artworks/01-preview.svg",route=>route.abort());
   await page.reload({waitUntil:"networkidle"});
+  await enterGallery(page);
   await expect(page.locator("main")).toHaveAttribute("aria-busy","false");
   await visit("고요한 능선",exhibitSlots[0]);
   await page.getByRole("button",{name:/자세히 보기/}).click();

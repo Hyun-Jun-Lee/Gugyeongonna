@@ -775,3 +775,19 @@ kbd {
   .gallery-actions > button, .artwork-index summary { padding-inline: 9px; }
   .artwork-index summary > span { margin-left: 5px; }
 }
+.lobby-sign { width:180px; max-width:38vw; padding:10px 12px; border:1px solid #78856c; border-radius:2px; background:#f7f5e9; color:#3c4936; box-shadow:3px 3px 0 #40513b26; font-family:system-ui,sans-serif; text-align:left; cursor:pointer; }
+.lobby-sign small { display:block; font:9px ui-monospace,monospace; letter-spacing:1.5px; color:#798168; }
+.lobby-sign strong { display:block; margin:5px 0; font-size:12px; line-height:1.5; font-weight:600; }
+.lobby-sign span { display:block; font-size:10px; color:#758164; }
+.lobby-sign:hover { background:#e8eddb; border-color:#415a35; }
+.lobby-sign:focus-visible { outline:3px solid #a67b2e; outline-offset:3px; }
+.lobby-sign.is-vacant { background:#e4e5db; color:#79806d; }
+.elevator-sign { background:#45533d; color:#f6e2ad; border-color:#7d8c6b; }
+.elevator-sign small,.elevator-sign span { color:#c1c8a7; }
+.elevator-sign:hover { background:#56674c; }
+.lobby-floor-mark { display:block; font:700 85px ui-monospace,monospace; color:#78866b; letter-spacing:-6px; }
+.lobby-floor-mark small { display:block; font-size:12px; letter-spacing:7px; text-align:center; }
+@media(max-width:600px) { .lobby-sign {width:130px;padding:7px 8px;} .lobby-sign strong {font-size:10px;} .lobby-sign small,.lobby-sign span {font-size:8px;} .gallery-actions {gap:4px;} .gallery-actions > button {padding:8px;font-size:11px;} }
+
+.lobby-labels { position:absolute; inset:0; pointer-events:none; z-index:8; overflow:hidden; }
+.lobby-labels .lobby-sign { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; visibility:hidden; }

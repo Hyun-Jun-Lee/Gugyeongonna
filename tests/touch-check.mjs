@@ -1,3 +1,4 @@
+import { enterGallery, museumUrl } from "./museum-helpers.mjs";
 import { chromium, expect } from "@playwright/test";
 import { OrthographicCamera, Vector3 } from "three";
 import { defaultView, fitGalleryCamera } from "../src/config/camera.ts";
@@ -9,7 +10,8 @@ const player=page.locator(".player-name");
 const position=()=>player.evaluate(e=>({x:Number(e.dataset.x),z:Number(e.dataset.z)}));
 try {
   await page.addInitScript(()=>localStorage.setItem("gugyeongonna:isometric-guide:v1","true"));
-  await page.goto("http://localhost:3000",{waitUntil:"networkidle"});
+  await page.goto(museumUrl,{waitUntil:"networkidle"});
+  await enterGallery(page);
   await expect(page.locator("main")).toHaveAttribute("aria-busy","false",{timeout:30000});
   const canvas=await page.locator("canvas").boundingBox(), camera=new OrthographicCamera(-1,1,1,-1,.1,150);
   fitGalleryCamera(camera,canvas.width,canvas.height,defaultView());
