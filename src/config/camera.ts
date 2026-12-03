@@ -16,7 +16,7 @@ export function zoomView(view: GalleryView, factor: number) {
 export function fitGalleryCamera(camera: OrthographicCamera, width: number, height: number, view: GalleryView, space: SpaceDefinition = gallerySpace) {
   const { layout } = space;
   const bounds = space.cameraBounds ?? {minX:-layout.halfWidth-.4,maxX:layout.halfWidth+.4,minY:-.5,maxY:layout.height+.3,minZ:-layout.length-.4,maxZ:layout.courtyardEnd+.4};
-  const center = new Vector3((bounds.minX+bounds.maxX)/2, 1.4, (bounds.minZ+bounds.maxZ)/2);
+  const center = new Vector3((bounds.minX+bounds.maxX)/2, space.cameraBounds ? (bounds.minY+bounds.maxY)/2 : 1.4, (bounds.minZ+bounds.maxZ)/2);
   camera.position.copy(center).add(new Vector3(22, 24.2, 22));
   camera.lookAt(center);
   camera.updateMatrixWorld();

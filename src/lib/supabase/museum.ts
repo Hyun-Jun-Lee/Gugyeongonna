@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeAppearance, type Appearance } from "../../config/museum-appearance.ts";
 import type { Artwork } from "../../types/artwork.ts";
 import type { MuseumFloor, MuseumGallery } from "../../types/museum.ts";
+import { resolveMedia, validMediaPath } from "./media.ts";
 
 export type GuestPolicy = "all" | "members" | "password";
 export type GallerySummary = Omit<MuseumGallery, "artworks" | "appearance" | "title" | "description"> & { guestPolicy: GuestPolicy };
@@ -33,6 +34,9 @@ export function parseGallery(summary: GallerySummary, row: Record<string, unknow
   const artworks = row.artworks as Artwork[];
   const slots = new Set<string>();
   for (const artwork of artworks) {
+    if (!artwork || typeof artwork !== "object") throw new Error("invalid_collection");
+    if (artwork.kind !== undefined && artwork.kind !== "image" && artwork.kind !== "video") throw new Error("invalid_media_kind");
+    if ((artwork.storagePath || artwork.previewPath) && (!validMediaPath(artwork.storagePath) || !validMediaPath(artwork.previewPath))) throw new Error("invalid_media_path");
     if (!artwork || typeof artwork !== "object" || !/^(left|right)_0[1-5]$/.test(artwork.slotId) || slots.has(artwork.slotId) ||
       !["id", "title", "artist", "year", "description", "medium"].every(key => typeof artwork[key as keyof Artwork] === "string") ||
       !validImageUrl(artwork.previewSrc) || !validImageUrl(artwork.originalSrc) ||
@@ -52,7 +56,12 @@ export async function loadDirectory(client: SupabaseClient) {
 export async function loadGallery(client: SupabaseClient, summary: GallerySummary) {
   const { data, error } = await client.from("gallery_contents").select("title,description,appearance,artworks").eq("gallery_id", summary.id).single();
   if (error) throw error;
-  return parseGallery(summary, data);
+  const gallery = parseGallery(summary, data);
+  try { return { ...gallery, artworks: await resolveMedia(client, gallery.artworks) }; }
+  catch {
+    // Content RLS already authorized this visit. Broken files must not lock owners out of repair.
+    return { ...gallery, artworks: gallery.artworks.map(art => art.storagePath ? { ...art, mediaUnavailable: true } : art) };
+  }
 }
 
 export async function saveGallery(client: SupabaseClient, gallery: MuseumGallery, changes: { name?: string; appearance?: Appearance }) {

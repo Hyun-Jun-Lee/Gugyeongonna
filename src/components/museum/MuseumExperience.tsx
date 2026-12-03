@@ -9,14 +9,19 @@ import { SpaceEditor } from "./SpaceEditor";
 import { Environment } from "./Environment";
 import { Player, type Controls } from "./Player";
 import { NpcVisitors } from "./NpcVisitors";
+import { ArtworkEditor } from "./ArtworkEditor";
+import type { ArtworkMetadata } from "@/lib/supabase/media";
 import { GalleryCamera } from "./GalleryCamera";
 import { ArtworkDetail } from "./ArtworkDetail";
 import { ExhibitionIntroduction } from "./ExhibitionIntroduction";
 import { floors as demoFloors, getGallery as getDemoGallery, roomsForFloor as demoRoomsForFloor, demoOwnerId } from "@/data/museum-building";
 
 import { gallerySpace, type InteractionTarget } from "@/config/museum-space";
-import { lobbySpace, lobbyDoors, elevatorApproach } from "@/config/lobby-layout";
-import { galleryDestination, lobbyDestination, type MuseumLocation, type TravelDestination } from "@/config/museum-travel";
+import { lobbySpace, lobbyDoors, elevatorApproach, buildingEntrance } from "@/config/lobby-layout";
+import { galleryDestination, lobbyDestination, exteriorDestination, type MuseumLocation, type TravelDestination } from "@/config/museum-travel";
+import { ExteriorEnvironment } from "./ExteriorEnvironment";
+import { exteriorSpace } from "@/config/exterior-space";
+import { exteriorLayout } from "@/config/exterior-layout";
 import { LobbyEnvironment } from "./LobbyEnvironment";
 import { ElevatorDialog } from "./ElevatorDialog";
 import { exhibitSlots } from "@/config/exhibits";
@@ -53,7 +58,8 @@ export default function MuseumExperience() {
   const gallery = location.kind === "gallery" ? (cloud.enabled ? cloud.contents[location.galleryId] : getDemoGallery(location.galleryId)) : undefined;
   const artworks = gallery?.artworks ?? [];
   const ownGallery = !!gallery && (cloud.enabled ? !!cloud.user && !cloud.user.is_anonymous && gallery.ownerId === cloud.user.id : gallery.ownerId === demoOwnerId);
-  const space = gallery ? gallerySpace : lobbySpace;
+  const outside = location.kind === "exterior";
+  const space = outside ? exteriorSpace : gallery ? gallerySpace : lobbySpace;
   const preferences = useMuseumSettings(gallery?.id, gallery?.name, {
     cloud: cloud.enabled,
     saveName: ownGallery && gallery ? name => cloud.update(gallery, { name }) : undefined,
@@ -66,6 +72,7 @@ export default function MuseumExperience() {
   const entryGeneration = useRef(0);
   const [entryError, setEntryError] = useState("");
   const [accessOpen, setAccessOpen] = useState(false);
+  const [artworkEditorOpen, setArtworkEditorOpen] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudError, setCloudError] = useState("");
   const cloudSaveLock = useRef(false);
@@ -114,15 +121,22 @@ export default function MuseumExperience() {
   const index = useRef<HTMLDetailsElement>(null);
   const detailButton = useRef<HTMLButtonElement>(null);
   const introductionButton = useRef<HTMLButtonElement>(null);
-  const enabled = ready && !help && !settingsOpen && !selected && !introductionOpen && !editing && !elevatorOpen && !transitioning && !transitionError && !openingAction && !accountOpen && !entryRoom && !entryBusy && !accessOpen && !cloudBusy && (!cloud.enabled || cloud.authReady);
-  const interactions = useMemo<InteractionTarget[]>(() => gallery ? [] : [
+  const enabled = ready && !help && !settingsOpen && !selected && !introductionOpen && !editing && !elevatorOpen && !transitioning && !transitionError && !openingAction && !accountOpen && !entryRoom && !entryBusy && !accessOpen && !artworkEditorOpen && !cloudBusy && (!cloud.enabled || cloud.authReady);
+  useEffect(() => {
+    if (!gallery || !cloud.enabled) return;
+    const renew = () => { if (document.visibilityState === "visible") void cloud.refreshArtworkUrls(gallery.id); };
+    const timer = window.setInterval(renew, 240000);
+    document.addEventListener("visibilitychange", renew);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", renew); };
+  }, [gallery?.id, cloud.enabled, cloud.refreshArtworkUrls]);
+  const interactions = useMemo<InteractionTarget[]>(() => gallery ? [] : outside ? [{ id: "building-entry", label: "박물관 입구", actionLabel: "문 열고 입장", approach: exteriorLayout.entrance.approach }] : [
     ...roomsForFloor(location.floor).map(room => {
       let name = room.gallery?.name ?? "전시 준비 중";
       if (room.gallery && !cloud.enabled) name = preferences.nameForGallery(room.gallery.id, name);
       return {id:`gallery-${room.slot}`,label:`${room.number}관 ${name}${room.gallery ? ` · ${room.gallery.ownerName}` : ""}`, actionLabel:"입장", approach:lobbyDoors[room.slot-1].approach, disabled:!room.gallery};
     }),
     {id:"elevator",label:"엘리베이터",actionLabel:"층 이동",approach:elevatorApproach},
-  ],[gallery,location.floor,sceneVersion,cloud.directory,cloud.enabled]);
+  ],[gallery,outside,location.floor,sceneVersion,cloud.directory,cloud.enabled]);
   useLayoutEffect(() => {
     if (previousDialogs.current.settings && !settingsOpen) settingsButton.current?.focus();
     if (previousDialogs.current.help && !help) helpButton.current?.focus();
@@ -195,11 +209,18 @@ export default function MuseumExperience() {
       else setCloudError("입장 설정을 저장하지 못했어요. 암호는 8자 이상, 72바이트 이내로 입력해 주세요.");
     } finally { cloudSaveLock.current = false; setCloudBusy(false); }
   }
+  async function saveArtwork(slotId: string, file: File | null, metadata?: ArtworkMetadata) {
+    if (!gallery || !ownGallery || cloudSaveLock.current) throw new Error("저장 중입니다.");
+    cloudSaveLock.current = true; setCloudBusy(true); setCloudError("");
+    try { const warning = await cloud.saveArtwork(gallery, slotId, file, metadata); setCloudError(warning); }
+    catch (error) { setCloudError(error instanceof Error ? error.message : "작품 저장에 실패했어요. 다시 시도해 주세요."); throw error; }
+    finally { cloudSaveLock.current = false; setCloudBusy(false); }
+  }
   useEffect(() => {
     if (previousAccount.current === accountIdentity) return;
     previousAccount.current = accountIdentity;
     if (location.kind !== "gallery") return;
-    appearance.close(); setSettingsOpen(false); setAccessOpen(false); setSelected(null); setIntroductionOpen(false);
+    appearance.close(); setSettingsOpen(false); setAccessOpen(false); setArtworkEditorOpen(false); setSelected(null); setIntroductionOpen(false);
     transitionLock.current = false;
     controls.current.keys.clear(); controls.current.route = []; controls.current.targetExhibit = null;
     controls.current.position = { ...lobbySpace.layout.spawn };
@@ -210,6 +231,7 @@ export default function MuseumExperience() {
     if (!enabled || !currentAction) return;
     controls.current.route=[];
     if(currentAction.id==="elevator") {setElevatorOpen(true);return;}
+    if (currentAction.id === "building-entry") { setOpeningAction("building-entry"); return; }
     const slot=Number(currentAction.id.split("-")[1]);
     const room=roomsForFloor(location.floor).find(item=>item.slot===slot)?.gallery;
     if (room && cloud.enabled) { void enterCloudRoom(room as GallerySummary); return; }
@@ -314,19 +336,21 @@ export default function MuseumExperience() {
     <header className="gallery-header">
       <div className="gallery-brand">
         <span className="gallery-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-        <div><span className="eyebrow">GUGYEONGONNA · {location.floor}F {gallery ? `· ${gallery.number}` : "LOBBY"}</span><h1>{gallery ? preferences.settings.museumName : `${location.floor}층 공용 로비`}</h1></div>
+        <div><span className="eyebrow">GUGYEONGONNA · {outside ? "OUTSIDE" : `${location.floor}F ${gallery ? `· ${gallery.number}` : "LOBBY"}`}</span><h1>{outside ? "박물관 외부" : gallery ? preferences.settings.museumName : `${location.floor}층 공용 로비`}</h1></div>
       </div>
       <nav className="gallery-actions" aria-label="박물관 메뉴">
+        {outside && <button disabled={!enabled} onClick={() => approach("building-entry")}>박물관 입구 앞으로</button>}
         {cloud.client && <button disabled={!ready || cloudBusy || entryBusy} onClick={() => setAccountOpen(true)}>{cloud.user && !cloud.user.is_anonymous ? "계정" : "로그인"}</button>}
-        {cloud.enabled && cloud.user && !cloud.user.is_anonymous && !gallery && !ownedRoom && <button disabled={!enabled || cloud.loading || !!cloud.error} onClick={createCloudGallery}>내 전시관 만들기</button>}
-        {cloud.enabled && ownedRoom && !gallery && <button disabled={!enabled} onClick={() => { travel(lobbyDestination(ownedRoom.floor)); setNotice(`${ownedRoom.number}관이 내 전시관이에요.`); }}>내 전시관 층으로</button>}
+        {cloud.enabled && cloud.user && !cloud.user.is_anonymous && location.kind === "lobby" && !ownedRoom && <button disabled={!enabled || cloud.loading || !!cloud.error} onClick={createCloudGallery}>내 전시관 만들기</button>}
+        {cloud.enabled && ownedRoom && location.kind === "lobby" && <button disabled={!enabled} onClick={() => { travel(lobbyDestination(ownedRoom.floor)); setNotice(`${ownedRoom.number}관이 내 전시관이에요.`); }}>내 전시관 층으로</button>}
         {cloud.enabled && ownGallery && <button disabled={!enabled} onClick={() => { setCloudError(""); setAccessOpen(true); }}>게스트 입장 설정</button>}
+        {cloud.enabled && ownGallery && <button disabled={!enabled} onClick={() => { setCloudError(""); setArtworkEditorOpen(true); }}>작품 관리</button>}
         {gallery && <details className="artwork-index" ref={index}>
           <summary>작품 목록 <span>{artworks.length}</span></summary>
           <div className="artwork-index-list">
             <p>마음에 드는 작품으로 걸어가세요.</p>
-            {artworks.map(art => <button key={art.id} disabled={!enabled} onClick={() => visit(art.slotId)}>
-              <img src={art.previewSrc} alt="" /><span><small>{art.id}</small>{art.title}</span><span aria-hidden="true">↗</span>
+            {artworks.map((art, index) => <button key={art.id} disabled={!enabled} onClick={() => visit(art.slotId)}>
+              <img src={art.previewSrc} alt="" /><span><small>{String(index + 1).padStart(2, "0")}{art.kind === "video" ? " · ▶" : ""}</small>{art.title}</span><span aria-hidden="true">↗</span>
             </button>)}
           </div>
         </details>}
@@ -343,7 +367,9 @@ export default function MuseumExperience() {
           <GalleryCamera view={view} space={space} />
           {gallery && <NpcVisitors key={gallery.id} paused={!enabled} />}
           <Suspense fallback={null}>
-            {gallery ? <Environment artworks={artworks} scene={scene} controls={controls} activeId={travelId ?? nearestId} museumName={preferences.settings.museumName}
+            {outside ? <ExteriorEnvironment scene={scene} doorOpen={openingAction === "building-entry"}
+              reducedMotion={typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches}
+              onDoorOpened={() => travel({ location: { kind: "lobby", floor: 1 }, position: { ...buildingEntrance } })} /> : gallery ? <Environment artworks={artworks} scene={scene} controls={controls} activeId={travelId ?? nearestId} museumName={preferences.settings.museumName}
               appearance={appearance.appearance} floorRetry={floorRetry} onFloorError={setFloorFailed} /> : <LobbyEnvironment openingId={openingAction} scene={scene} targets={interactions} labelElements={lobbyLabels} />}
             {preferences.loaded && <Player space={space} interactions={interactions} onInteraction={setNearAction} onPosition={observePosition} controls={controls} scene={scene} view={view} enabled={!!enabled}
               gltf={preferences.loaded.gltf} nickname={preferences.settings.nickname}
@@ -352,7 +378,7 @@ export default function MuseumExperience() {
           </Suspense>
         </Canvas>
       </SceneError>
-      {!gallery && ready && !transitionError && <div className="lobby-labels">
+      {location.kind === "lobby" && ready && !transitionError && <div className="lobby-labels">
         {interactions.map((target,index) => <button key={target.id}
           ref={element=>{if(element) lobbyLabels.current.set(target.id,element);else lobbyLabels.current.delete(target.id);}}
           data-gallery-slot={target.id === 'elevator' ? undefined : index+1}
@@ -363,7 +389,7 @@ export default function MuseumExperience() {
         </button>)}
       </div>}
     </div>
-    {cloud.enabled && !gallery && <div className="cloud-museum-status" role="status">
+    {cloud.enabled && location.kind === "lobby" && <div className="cloud-museum-status" role="status">
       {cloud.loading ? "전시관 목록을 불러오는 중…" : cloud.error ? <>{cloud.error} <button onClick={() => void cloud.refresh()}>다시 불러오기</button></> : cloud.directory.length === 0 ? "아직 전시관이 없어요. 로그인 후 내 전시관을 만들어 보세요." : "함께 쓰는 박물관 · 전시관 설정은 계정에 저장됩니다."}
       {cloudError && !accessOpen && !editing && <p role="alert">{cloudError}</p>}
     </div>}
@@ -381,14 +407,14 @@ export default function MuseumExperience() {
     <footer className="gallery-footer">
       {gallery ? <div className="collection-heading"><span className="eyebrow">WOODLAND STUDIES</span>
         <h2><button ref={introductionButton} className="exhibition-intro-trigger" aria-label="전시 소개" disabled={!ready} onClick={openIntroduction}>{gallery.title} <span aria-hidden="true">↗</span></button></h2>
-        <p>{gallery.description}</p></div> : <div className="collection-heading"><span className="eyebrow">A MUSEUM OF SMALL WORLDS</span><h2>{floors.find(floor=>floor.number===location.floor)?.title}</h2><p>문 앞으로 걸어가, 누군가의 작은 세계를 만나세요.</p></div>}
-      <div className="gallery-instructions"><p role="status">{notice || (travelling ? travelling.title + " 앞으로 이동 중…" : gallery ? "바닥을 클릭해 걷고, 작품 앞에서 잠시 머물러 보세요." : "문 앞으로 걸어가 입장하거나, 엘리베이터로 층을 옮겨보세요.")}</p><span>휠 · 두 손가락으로 확대 &nbsp; / &nbsp; 확대 후 드래그로 둘러보기</span></div>
+        <p>{gallery.description}</p></div> : <div className="collection-heading"><span className="eyebrow">A MUSEUM OF SMALL WORLDS</span><h2>{outside ? "구경온나 박물관" : floors.find(floor=>floor.number===location.floor)?.title}</h2><p>{outside ? "입구로 걸어가 문을 열고 들어오세요." : "문 앞으로 걸어가, 누군가의 작은 세계를 만나세요."}</p></div>}
+      <div className="gallery-instructions"><p role="status">{notice || (travelling ? travelling.title + " 앞으로 이동 중…" : outside ? "건물 입구 앞으로 이동한 뒤 문 열고 입장을 선택하세요." : gallery ? "바닥을 클릭해 걷고, 작품 앞에서 잠시 머물러 보세요." : "문 앞으로 걸어가 입장하거나, 엘리베이터로 층을 옮겨보세요.")}</p><span>휠 · 두 손가락으로 확대 &nbsp; / &nbsp; 확대 후 드래그로 둘러보기</span></div>
     </footer>
-    {currentAction && enabled && <section className="interaction-card" aria-label="가까운 출입구"><div className="interaction-caption"><span className="eyebrow">{location.floor}F · EXPLORE</span><h2>{currentAction.label}</h2></div><button className="detail-action" onClick={activateAction} aria-label={currentAction.actionLabel}><kbd>E</kbd> {currentAction.actionLabel} →</button></section>}
-    {elevatorOpen && <ElevatorDialog currentFloor={location.floor} floors={floors} onSelect={floor=>{if(floor!==location.floor && floors.some(item=>item.number===floor)) travel(lobbyDestination(floor));}} onClose={()=>{setElevatorOpen(false);shell.current?.focus();}}/>}
+    {currentAction && enabled && <section className="interaction-card" aria-label="가까운 출입구"><div className="interaction-caption"><span className="eyebrow">{outside ? "OUTSIDE" : `${location.floor}F`} · EXPLORE</span><h2>{currentAction.label}</h2></div><button className="detail-action" onClick={activateAction} aria-label={currentAction.actionLabel}><kbd>E</kbd> {currentAction.actionLabel} →</button></section>}
+    {elevatorOpen && <ElevatorDialog currentFloor={location.floor} floors={floors} onSelect={floor=>{if(floor===0) { travel(exteriorDestination()); return; } if(floor!==location.floor && floors.some(item=>item.number===floor)) travel(lobbyDestination(floor));}} onClose={()=>{setElevatorOpen(false);shell.current?.focus();}}/>}
     {nearby && !travelId && ready && !help && !settingsOpen && !editing && <section className="interaction-card" aria-label="가까운 작품">
       <div className="interaction-caption"><span className="eyebrow">작품 {nearby.id} / {artworks.length}</span><h2>{nearby.title}</h2></div>
-      <button ref={detailButton} className="detail-action" onClick={openDetail}><kbd>E</kbd> 자세히 보기 <span aria-hidden="true">↗</span></button>
+      <button ref={detailButton} className="detail-action" onClick={openDetail}>자세히 보기 <span aria-hidden="true">↗</span></button>
     </section>}
     {settingsOpen && <SettingsDialog canRename={!!ownGallery} settings={preferences.settings} pending={preferences.pending} onSave={preferences.save}
       cloud={cloud.enabled} onClose={() => { if (cloud.enabled && preferences.pending) return; preferences.cancel(); setSettingsOpen(false); }} />}
@@ -396,6 +422,9 @@ export default function MuseumExperience() {
       onRetryFloor={() => setFloorRetry(value => value + 1)} onEdit={appearance.edit}
       cloud={cloud.enabled} pending={cloudBusy} saveError={cloudError}
       onSave={() => { if (cloud.enabled) void saveCloudAppearance(); else if (appearance.save()) closeSpaceEditor(); }} onClose={() => { if (!cloudBusy) closeSpaceEditor(); }} />}
+    {artworkEditorOpen && gallery && ownGallery && <ArtworkEditor artworks={artworks} busy={cloudBusy} error={cloudError}
+      onSave={(slotId, file, metadata) => saveArtwork(slotId, file, metadata)} onDelete={slotId => saveArtwork(slotId, null)}
+      onClose={() => { if (!cloudBusy) setArtworkEditorOpen(false); }} />}
     {accountOpen && cloud.client && <AccountDialog client={cloud.client} user={cloud.user} onClose={() => setAccountOpen(false)}
       onAuthenticated={() => { setAccountOpen(false); void cloud.refresh(); }} onSignOut={cloud.signOut} />}
     {entryRoom && <GalleryEntryDialog galleryName={entryRoom.name} policy={entryRoom.guestPolicy} busy={entryBusy} error={entryError}
@@ -406,13 +435,18 @@ export default function MuseumExperience() {
       <span className="eyebrow">A SMALL GUIDE</span><h2 id="guide-title">작은 박물관을 거닐어 보세요</h2>
       <p><strong>바닥을 클릭하거나 탭</strong>하면 캐릭터가 그곳까지 걸어갑니다. 벽과 벤치는 알아서 피해 갑니다.</p>
       <p>로비의 문을 누르면 그 앞으로 걸어갑니다. 가까이에서 <strong>입장</strong> 또는 <kbd>E</kbd>를 누르세요. 엘리베이터에서는 층 목록을 스크롤해 다른 층으로 이동할 수 있어요.</p>
-      <p>작품을 선택하면 그 앞으로 이동합니다. 가까이에서 <strong>자세히 보기</strong> 또는 <kbd>E</kbd>로 원본과 설명을 감상하세요. 작은 작품은 상단의 작품 목록에서도 선택할 수 있어요.</p>
+      <p>작품을 선택하면 그 앞으로 이동합니다. 가까이에서 <strong>자세히 보기</strong> 버튼으로 원본과 설명을 감상하세요. 작은 작품은 상단의 작품 목록에서도 선택할 수 있어요.</p>
       <p>입구 옆 소개 스탠드나 화면 아래 전시 제목을 누르면 전시 이야기를 읽을 수 있어요.</p>
       <p>휠이나 두 손가락으로 확대하고, 확대 후 드래그로 둘러보세요. <strong>전체 보기</strong>로 처음 화면에 돌아옵니다.</p>
       <p>WASD·방향키로 직접 걸을 수 있고, Esc로 이동을 멈춥니다.</p>
       <button className="primary-button" onClick={closeHelp}>알겠어요</button>
     </dialog>
-    {selected && <ArtworkDetail key={selected.id} artwork={selected} onClose={closeDetail} />}
+    {selected && <ArtworkDetail key={selected.id} artwork={selected} onClose={closeDetail}
+      resolveSource={selected.storagePath && cloud.client ? async () => {
+        const { data, error } = await cloud.client!.storage.from("museum-media").createSignedUrl(selected.storagePath!, 300);
+        if (error || !data) throw new Error("media_access_denied");
+        return data.signedUrl;
+      } : undefined} />}
     {introductionOpen && <ExhibitionIntroduction title={gallery?.title} description={gallery?.description} onClose={closeIntroduction} />}
   </main>;
 }

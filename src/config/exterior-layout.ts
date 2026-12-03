@@ -1,7 +1,7 @@
 import { exteriorBuilding } from "./museum-exterior.ts";
 
 /** Exterior coordinates are independent of the number of occupied museum floors.
- * Adapt this descriptor to the lobby's shared SpaceDefinition once that contract lands.
+ * exterior-space.ts adapts this descriptor to the shared movement/camera contract.
  */
 export const exteriorLayout = {
   id: "museum-exterior",

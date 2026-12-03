@@ -10,8 +10,8 @@ export function ElevatorDialog({ currentFloor, floors, onSelect, onClose }: {
   const list = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(currentFloor);
   const sent = useRef(false);
-  const ordered = [...floors].sort((a, b) => b.number - a.number);
-  const selectedFloor = floors.find(floor => floor.number === selected);
+  const ordered = [...[...floors].sort((a, b) => b.number - a.number), { number: 0, title: "박물관 외부", description: "건물 밖으로 나가 주변을 둘러보세요." }];
+  const selectedFloor = ordered.find(floor => floor.number === selected);
   useLayoutEffect(() => {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const node = dialog.current;
@@ -48,15 +48,15 @@ export function ElevatorDialog({ currentFloor, floors, onSelect, onClose }: {
           if (floor) { choose(floor.number); list.current?.querySelector<HTMLButtonElement>(`[data-floor="${floor.number}"]`)?.focus({ preventScroll: true }); }
         }}>
           {ordered.map(floor => <button type="button" className={`lift-floor${selected === floor.number ? " is-selected" : ""}`} key={floor.number} data-floor={floor.number} aria-pressed={selected === floor.number} onClick={() => choose(floor.number)}>
-            <span className="lift-floor-top"><span>{floor.number === currentFloor ? "YOU ARE HERE" : "EXHIBITION FLOOR"}</span><span aria-hidden="true">{selected === floor.number ? "◆" : "◇"}</span></span>
-            <span className="lift-floor-main"><strong>{String(floor.number).padStart(2, "0")}<small> F</small></strong><span>{floor.title}</span></span>
+            <span className="lift-floor-top"><span>{floor.number === 0 ? "OUTSIDE" : floor.number === currentFloor ? "YOU ARE HERE" : "EXHIBITION FLOOR"}</span><span aria-hidden="true">{selected === floor.number ? "◆" : "◇"}</span></span>
+            <span className="lift-floor-main"><strong>{floor.number === 0 ? "EXIT" : <>{String(floor.number).padStart(2, "0")}<small> F</small></>}</strong><span>{floor.title}</span></span>
             <span className="lift-floor-description">{floor.description}</span>
           </button>)}
         </div>
         <div className="lift-screen-edge" aria-hidden="true"><span>▼</span><span>SCROLL TO EXPLORE</span><span>▼</span></div>
       </div>
-      <div className="lift-destination" role="status"><span>선택한 목적지</span><strong>{selected}층{selected === currentFloor ? " · 현재 층" : " · 공용 로비"}</strong></div>
-      <button className="lift-go" type="button" disabled={selected === currentFloor || !selectedFloor} onClick={move}><span>{selected === currentFloor ? "다른 층을 선택하세요" : `${selected}층으로 이동`}</span><span aria-hidden="true">→</span></button>
+      <div className="lift-destination" role="status"><span>선택한 목적지</span><strong>{selected === 0 ? "EXIT · 박물관 외부" : `${selected}층${selected === currentFloor ? " · 현재 층" : " · 공용 로비"}`}</strong></div>
+      <button className="lift-go" type="button" disabled={selected === currentFloor || !selectedFloor} onClick={move}><span>{selected === 0 ? "외부로 나가기" : selected === currentFloor ? "다른 층을 선택하세요" : `${selected}층으로 이동`}</span><span aria-hidden="true">→</span></button>
       <p className="lift-footnote">층에 도착하면 걸어서 전시관을 방문할 수 있어요.</p>
       <span className="lift-screw screw-tl" aria-hidden="true" /><span className="lift-screw screw-tr" aria-hidden="true" /><span className="lift-screw screw-bl" aria-hidden="true" /><span className="lift-screw screw-br" aria-hidden="true" />
     </div>

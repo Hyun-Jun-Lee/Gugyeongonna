@@ -8,6 +8,8 @@ import type { MuseumGallery } from "@/types/museum";
 import type { Appearance } from "@/config/museum-appearance";
 import { defaultAppearance } from "@/config/museum-appearance";
 import { artworks } from "@/data/artworks";
+import { commitArtwork, publishArtwork, resolveMedia, type ArtworkMetadata } from "@/lib/supabase/media";
+import type { Artwork } from "@/types/artwork";
 
 export function useCloudMuseum() {
   const [client] = useState(getSupabaseClient);
@@ -111,5 +113,35 @@ export function useCloudMuseum() {
     setContents({});
   }
 
-  return { client, enabled: !!client, user, authReady, directory, contents, loading, error, refresh, enter, update, create, setAccess, signOut };
+  async function saveArtwork(gallery: MuseumGallery, slotId: string, file: File | null, metadata?: ArtworkMetadata) {
+    if (!client || !user || user.is_anonymous || user.id !== gallery.ownerId) throw new Error("소유자 계정으로 로그인해 주세요.");
+    const token = epoch.current;
+    const result = file && metadata
+      ? await publishArtwork(client, user.id, gallery.id, slotId, file, metadata)
+      : await commitArtwork(client, gallery.id, slotId, null);
+    if (!mounted.current || token !== epoch.current) throw new Error("계정이 변경되었습니다. 다시 로그인해 주세요.");
+    let next: Artwork[];
+    let previewFailed = false;
+    try { next = await resolveMedia(client, result.artworks); previewFailed = next.some(art => art.mediaUnavailable); }
+    catch { next = result.artworks.map(art => art.storagePath ? { ...art, mediaUnavailable: true } : art); previewFailed = true; }
+    if (!mounted.current || token !== epoch.current) throw new Error("계정이 변경되었습니다. 다시 로그인해 주세요.");
+    setContents(previous => ({ ...previous, [gallery.id]: { ...(previous[gallery.id] ?? gallery), artworks: next } }));
+    return previewFailed ? "작품은 저장했지만 미리보기를 불러오지 못했어요. 전시관에 다시 입장해 주세요."
+      : result.cleanupFailed ? "작품은 저장했지만 이전 파일 정리에 실패했어요. 저장소에 사용하지 않는 파일이 남아 있을 수 있습니다." : "";
+  }
+
+  const refreshArtworkUrls = useCallback(async (id: string) => {
+    if (!client) return;
+    const token = epoch.current;
+    let current: MuseumGallery | undefined;
+    // Contents is read by closure; caller refreshes its timer when the gallery changes.
+    current = contents[id];
+    if (!current?.artworks.some(art => art.storagePath)) return;
+    try {
+      const next = await resolveMedia(client, current.artworks);
+      if (mounted.current && token === epoch.current) setContents(previous => previous[id] === current ? { ...previous, [id]: { ...current!, artworks: next } } : previous);
+    } catch { /* Expired/denied media cannot get a new URL; re-entry performs the full gate again. */ }
+  }, [client, contents]);
+
+  return { client, enabled: !!client, user, authReady, directory, contents, loading, error, refresh, enter, update, create, setAccess, signOut, saveArtwork, refreshArtworkUrls };
 }

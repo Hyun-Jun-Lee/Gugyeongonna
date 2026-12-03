@@ -10,4 +10,8 @@ export type Artwork = {
   previewSrc: string;
   width: number;
   height: number;
+  kind?: "image" | "video";
+  storagePath?: string;
+  previewPath?: string;
+  mediaUnavailable?: boolean;
 };

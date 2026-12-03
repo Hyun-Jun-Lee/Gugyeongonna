@@ -3,8 +3,9 @@ export type Position = { x: number; z: number };
 export function canStand(x: number, z: number, space: SpaceDefinition = gallerySpace) {
   const { layout, obstacles } = space;
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  if (space.walkBounds && (x < space.walkBounds.minX || x > space.walkBounds.maxX || z < space.walkBounds.minZ || z > space.walkBounds.maxZ)) return false;
   const margin = layout.playerRadius + layout.wallThickness / 2;
-  if (Math.abs(x) > layout.halfWidth - margin || z < -layout.length + margin || z > layout.courtyardEnd - margin) return false;
+  if (!space.walkBounds && (Math.abs(x) > layout.halfWidth - margin || z < -layout.length + margin || z > layout.courtyardEnd - margin)) return false;
   // Only the entrance apron extends beyond the front wall.
   if (space.entranceOnly && z > -margin && Math.abs(x) > layout.doorwayHalfWidth - margin) return false;
   return !obstacles.some(o =>

@@ -21,6 +21,7 @@ export function ArtworkFrame({
   const [texture, setTexture] = useState<Texture | null>(null);
   useEffect(() => {
     let disposed = false;
+    setTexture(null);
     let loaded: Texture | undefined;
     new TextureLoader().load(
       artwork.previewSrc,
@@ -85,7 +86,7 @@ export function ArtworkFrame({
         </mesh>
       )}
       <WallLabel position={[0, -height / 2 - 0.28, 0.08]} width={1.05} height={0.34}
-        lines={[`${artwork.id}  ${artwork.title}`, `${artwork.artist} · ${artwork.year}`, "디지털 일러스트"]} />
+        lines={[artwork.title, `${artwork.artist} · ${artwork.year}`, artwork.mediaUnavailable ? "파일을 불러올 수 없어요" : artwork.kind === "video" ? "▶ 동영상 · 상세에서 재생" : artwork.medium]} />
     </group>
   );
 }

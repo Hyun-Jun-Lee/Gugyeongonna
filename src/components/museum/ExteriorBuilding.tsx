@@ -130,7 +130,7 @@ function Door({ gltf, open, reducedMotion, onOpened }: {
     }
   });
   // The source door pivots at local z=0; shifting by half its width centers it in the doorway.
-  return <group position={[0.45, 0, 0]} rotation={[0, -Math.PI / 2, 0]} userData={{ action: "building-entry" }}>
+  return <group position={[0.45, 0, 0]} rotation={[0, -Math.PI / 2, 0]} userData={{ interactionId: "building-entry" }}>
     <primitive object={object} dispose={null} />
   </group>;
 }
@@ -153,7 +153,7 @@ export function ExteriorBuilding({ doorOpen = false, reducedMotion = false, onDo
     </mesh>
     {(Object.keys(placements) as (keyof typeof placements)[]).filter(name => name !== "doorway").map(name =>
       <Modules key={name} gltf={models[name]} positions={placements[name]} />)}
-    <group userData={{ action: "building-entry" }}>
+    <group userData={{ interactionId: "building-entry" }}>
       <Modules gltf={models.doorway} positions={placements.doorway} />
       <Door gltf={models.door} open={doorOpen} reducedMotion={reducedMotion} onOpened={onDoorOpened} />
     </group>
