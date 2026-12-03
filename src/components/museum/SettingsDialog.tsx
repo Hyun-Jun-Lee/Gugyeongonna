@@ -4,8 +4,8 @@ import { characters } from "@/data/characters";
 import { nameError, nameLimits, type MuseumSettings } from "@/config/museum-settings";
 import type { SaveResult } from "./useMuseumSettings";
 
-export function SettingsDialog({ settings, pending, onSave, onClose, canRename = true }: {
-  canRename?: boolean;
+export function SettingsDialog({ settings, pending, onSave, onClose, canRename = true, cloud = false }: {
+  canRename?: boolean; cloud?: boolean;
   settings: MuseumSettings; pending: boolean;
   onSave: (draft: MuseumSettings) => Promise<SaveResult>; onClose: () => void;
 }) {
@@ -45,6 +45,7 @@ export function SettingsDialog({ settings, pending, onSave, onClose, canRename =
       setNotice("");
       const result = await onSave(draft);
       if (result === "saved") onClose();
+      if (result === "cloud-error") setNotice("전시관 이름을 서버에 저장하지 못했어요. 입력한 내용은 유지됩니다.");
       if (result === "error") setNotice("캐릭터를 불러오지 못했어요. 입력한 내용은 유지됩니다. 다시 저장해 주세요.");
       if (result === "session-only") {
         setApplied(true);
@@ -89,7 +90,7 @@ export function SettingsDialog({ settings, pending, onSave, onClose, canRename =
       </fieldset>
       <div className="settings-footer">
         {notice && <p role="alert">{notice}</p>}
-        <p role="status">{pending ? "캐릭터를 불러와 설정을 적용하는 중…" : "이 브라우저에만 적용됩니다."}</p>
+        <p role="status">{pending ? "캐릭터를 불러와 설정을 적용하는 중…" : cloud ? "전시관 이름은 계정에, 캐릭터와 닉네임은 이 브라우저에 저장됩니다." : "이 브라우저에만 적용됩니다."}</p>
         <div className="settings-actions">
           <button type="button" onClick={onClose}>{applied ? "닫기" : "취소"}</button>
           <button type="submit" className="primary-button" disabled={pending}>{pending ? "저장 중…" : "저장"}</button>

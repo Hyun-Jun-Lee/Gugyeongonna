@@ -5,7 +5,8 @@ import {
   type Appearance, type StyleKey,
 } from "@/config/museum-appearance";
 
-export function SpaceEditor({ draft, sessionOnly, floorFailed, onRetryFloor, onEdit, onSave, onClose }: {
+export function SpaceEditor({ draft, sessionOnly, floorFailed, onRetryFloor, onEdit, onSave, onClose, cloud = false, pending = false, saveError = "" }: {
+  cloud?: boolean; pending?: boolean; saveError?: string;
   draft: Appearance; sessionOnly: boolean; floorFailed: boolean; onRetryFloor: () => void;
   onEdit: (next: Appearance) => void; onSave: () => void; onClose: () => void;
 }) {
@@ -53,7 +54,7 @@ export function SpaceEditor({ draft, sessionOnly, floorFailed, onRetryFloor, onE
       <div><span className="eyebrow">YOUR OWN GALLERY</span><h2 id="space-editor-title">공간 수정</h2></div>
       <button type="button" className="space-close" ref={closeButton} aria-label="공간 수정 닫기" onClick={onClose}>닫기 ×</button>
     </header>
-    <div className="space-editor-body">
+    <fieldset className="space-editor-body" disabled={pending} style={{border:0,margin:0,minWidth:0}}>
       <p id="space-editor-description">전시실을 보며 취향을 골라보세요.<br />저장을 누르면 다음 방문에도 유지됩니다.</p>
       <fieldset className="space-themes">
         <legend>테마 <span className="space-custom" role="status">{themeId ? "" : "사용자 지정"}</span></legend>
@@ -93,12 +94,13 @@ export function SpaceEditor({ draft, sessionOnly, floorFailed, onRetryFloor, onE
       </section>
       <button type="button" className="space-reset" onClick={() => onEdit(defaultAppearance)}>기본값 복원</button>
       <p className="space-hint">처음 모습으로 미리 봅니다. 저장해야 확정돼요.</p>
-    </div>
+    </fieldset>
     <footer className="space-editor-footer">
       {sessionOnly && <p className="space-warning" role="alert">현재 관람에는 적용했지만 브라우저에 저장하지 못했어요. 새로고침하면 이전 모습으로 돌아갈 수 있습니다.</p>}
-      <p>이 브라우저에만 저장됩니다.</p>
+      {saveError && <p className="space-warning" role="alert">{saveError}</p>}
+      <p>{cloud ? "내 전시관에 저장되어 다른 방문자에게도 보여요." : "이 브라우저에만 저장됩니다."}</p>
       <div><button type="button" onClick={onClose}>{sessionOnly ? "닫기" : "취소"}</button>
-        <button type="button" className="space-save" onClick={onSave}>{sessionOnly ? "다시 저장" : "저장"}</button></div>
+        <button type="button" className="space-save" disabled={pending} onClick={onSave}>{pending ? "저장 중…" : sessionOnly ? "다시 저장" : "저장"}</button></div>
     </footer>
   </dialog>;
 }

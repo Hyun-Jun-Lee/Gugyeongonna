@@ -119,7 +119,7 @@ export function Player({ controls, scene, view, onNearest, onTravel, onNotice, o
   </>;
 }
 
-function CharacterModel({ gltf, animation }: { gltf: GLTF; animation: MutableRefObject<string> }) {
+export function CharacterModel({ gltf, animation }: { gltf: Pick<GLTF, "scene" | "animations">; animation: MutableRefObject<string> }) {
   const model = useMemo(() => {
     const scene = clone(gltf.scene);
     scene.traverse((o) => {

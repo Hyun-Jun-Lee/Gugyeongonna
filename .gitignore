@@ -151,6 +151,7 @@ activemq-data/
 
 # Environments
 .env
+.env*.local
 .envrc
 .venv
 env/
@@ -234,3 +235,6 @@ playwright-report/
 # Local source asset archives; runtime assets live in public/assets
 /kenny_asset/
 /kenney_blocky-characters_20/
+
+# Application source (override Python template lib rule)
+!/src/lib/

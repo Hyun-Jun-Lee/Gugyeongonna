@@ -63,7 +63,7 @@ function Partition({ obstacle, controls, activeId, appearance, artworks }: { art
   return <group ref={root} userData={{ wallId: obstacle.id }}>
     <Block position={[obstacle.x, obstacle.height / 2, obstacle.z]} size={[obstacle.width, obstacle.height, obstacle.depth]} color={walls.partition} />
     <Block position={[obstacle.x, 0.1, obstacle.z]} size={[obstacle.width + 0.06, 0.2, obstacle.depth + 0.06]} color={walls.partitionBase} />
-    {exhibitSlots.filter(slot => slot.wallId === obstacle.id).map(slot => <ArtworkFrame key={slot.id}
+    {exhibitSlots.filter(slot => slot.wallId === obstacle.id && artworks.some(art => art.slotId === slot.id)).map(slot => <ArtworkFrame key={slot.id}
       slot={slot} artwork={artworks.find(art => art.slotId === slot.id)!} active={activeId === slot.id} frame={appearance.frame} />)}
   </group>;
 }
@@ -105,7 +105,7 @@ export function Environment({ scene, controls, activeId, museumName, appearance,
       {/* Open entrance: low jambs keep the player and floor visible from above. */}
       {[-1, 1].map(side => <Block key={side} position={[side * 1.6, 0.55, 0.05]} size={[0.15, 1.1, 0.28]} color={walls.entrance} />)}
       <WallLabel position={[0, 0.025, 1.55]} rotation={[-Math.PI / 2, 0, 0]} width={2.4} height={0.55} lines={["WELCOME / " + museumName]} />
-      {exhibitSlots.filter(slot => !slot.wallId).map(slot => <ArtworkFrame key={slot.id}
+      {exhibitSlots.filter(slot => !slot.wallId && artworks.some(art => art.slotId === slot.id)).map(slot => <ArtworkFrame key={slot.id}
         slot={slot} artwork={artworks.find(art => art.slotId === slot.id)!} active={activeId === slot.id} frame={appearance.frame} />)}
       {obstacles.map(obstacle => obstacle.kind === "partition" ?
         <Partition key={obstacle.id} obstacle={obstacle} controls={controls} activeId={activeId} appearance={appearance} artworks={artworks} /> :

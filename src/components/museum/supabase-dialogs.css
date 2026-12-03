@@ -1,0 +1,34 @@
+.museum-account-dialog { width: min(470px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 28px; border: 1px solid #a8ae96; background: #f4f2e8; color: #34402d; box-shadow: 8px 8px 0 #26322026; overscroll-behavior: contain; }
+.museum-account-dialog::backdrop { background: #263020a8; backdrop-filter: blur(4px); }
+.museum-account-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.museum-account-heading { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
+.museum-account-heading h2 { margin: 7px 0 0; font-size: 23px; line-height: 1.3; font-weight: 500; }
+.museum-account-heading > button { border: 0; background: transparent; padding: 6px 0 6px 10px; white-space: nowrap; color: inherit; font-size: 12px; cursor: pointer; }
+.museum-account-description { color: #69725b; font-size: 13px; line-height: 1.75; margin: 20px 0; }
+.museum-account-email, .museum-entry-name { overflow-wrap: anywhere; padding: 14px 0; margin: 0 0 16px; border-bottom: 1px solid #d4d7c8; font-size: 17px; }
+.museum-account-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 22px; padding: 4px; background: #e7e9dc; }
+.museum-account-tabs button { border: 1px solid transparent; padding: 10px; color: #6f785e; background: transparent; cursor: pointer; }
+.museum-account-tabs button[aria-pressed="true"] { color: #34402d; background: #faf9f2; border-color: #bec5aa; }
+.museum-account-fields { display: grid; gap: 16px; padding: 0; margin: 0; border: 0; min-width: 0; }
+.museum-account-fields label { display: grid; gap: 8px; color: #49543d; font-size: 13px; }
+.museum-account-fields input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #adb69a; border-radius: 0; padding: 12px; background: #fffef8; color: #273020; font: inherit; font-size: 16px; }
+.museum-account-fields small { color: #778066; font-size: 11px; line-height: 1.6; }
+.museum-account-error, .museum-account-notice { font-size: 13px; line-height: 1.7; padding: 12px; margin: 18px 0 0; overflow-wrap: anywhere; }
+.museum-account-error { color: #803a2b; background: #f1e4dc; border-left: 3px solid #b47c60; }
+.museum-account-notice { color: #40542f; background: #e8eddf; border-left: 3px solid #8e9e71; }
+.museum-account-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; padding-top: 18px; border-top: 1px solid #d4d7c8; }
+.museum-account-actions button { padding: 11px 17px; border: 1px solid #aeb79b; background: transparent; color: #435037; font-size: 13px; cursor: pointer; }
+.museum-account-actions .primary-button { border-color: #52623e; background: #52623e; color: #fffdf2; }
+.museum-account-dialog button:disabled, .museum-account-dialog fieldset:disabled { opacity: .55; cursor: default; }
+.museum-account-dialog :focus-visible { outline: 2px solid #8b6d35; outline-offset: 3px; }
+.museum-account-link { display: block; margin: 17px auto 0; background: transparent; border: 0; color: #647346; text-decoration: underline; text-underline-offset: 4px; font-size: 12px; cursor: pointer; }
+.museum-policy-options { display: grid; gap: 9px; padding: 0; margin: 0 0 18px; border: 0; min-width: 0; }
+.museum-policy-options label { display: flex; gap: 12px; padding: 14px; border: 1px solid #cbd0bd; background: #eeefe3; cursor: pointer; }
+.museum-policy-options label.is-selected { border-color: #78875f; background: #e3e8d6; }
+.museum-policy-options input { flex: 0 0 auto; width: 16px; height: 16px; margin: 3px 0 0; accent-color: #52623e; }
+.museum-policy-options strong { display: block; font-size: 14px; font-weight: 500; margin-bottom: 5px; }
+.museum-policy-options small { display: block; color: #6b755d; font-size: 12px; line-height: 1.6; }
+@media (max-width: 480px) { .museum-account-dialog { padding: 22px 19px; } .museum-account-heading h2 { font-size: 21px; } }
+
+.cloud-museum-status { position: absolute; z-index: 8; top: 110px; left: 50%; transform: translateX(-50%); max-width: min(500px, 90vw); padding: 12px 18px; border-radius: 12px; background: #fffdf4; box-shadow: 0 3px 18px #0002; text-align: center; font-size: 14px; }
+.cloud-museum-status:empty { display: none; }

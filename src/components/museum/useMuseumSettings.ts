@@ -18,9 +18,9 @@ function dispose(gltf: GLTF) {
   resources.forEach(resource => resource.dispose());
 }
 
-export type SaveResult = "saved" | "session-only" | "error" | "cancelled";
+export type SaveResult = "saved" | "session-only" | "error" | "cancelled" | "cloud-error";
 
-export function useMuseumSettings(roomId?: string, fallbackName = defaultSettings.museumName) {
+export function useMuseumSettings(roomId?: string, fallbackName = defaultSettings.museumName, remote?: { cloud: boolean; saveName?: (name: string) => Promise<boolean> }) {
   const [settings, setSettings] = useState<MuseumSettings>(defaultSettings);
   const [loaded, setLoaded] = useState<{ id: string; gltf: GLTF } | null>(null);
   const active = useRef<typeof loaded>(null);
@@ -28,16 +28,16 @@ export function useMuseumSettings(roomId?: string, fallbackName = defaultSetting
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const generation = useRef(0);
-  const context = useRef({roomId, fallbackName});
-  context.current = {roomId, fallbackName};
+  const context = useRef({roomId, fallbackName, remote});
+  context.current = {roomId, fallbackName, remote};
   const names = useRef<Record<string,string>>({});
   useLayoutEffect(() => {
     let name = fallbackName;
-    if (roomId) {
+    if (roomId && !remote?.cloud) {
       try { name = names.current[roomId] ?? readGalleryName(localStorage, roomId, fallbackName); } catch { /* Optional storage. */ }
     }
     setSettings(previous => ({...previous,museumName:name}));
-  }, [roomId, fallbackName]);
+  }, [roomId, fallbackName, remote?.cloud]);
   const apply = useCallback(async (draft: MuseumSettings, persist: boolean): Promise<SaveResult> => {
     const token = ++generation.current;
     const next = normalizeSettings(draft);
@@ -52,16 +52,25 @@ export function useMuseumSettings(roomId?: string, fallbackName = defaultSetting
         if (token === generation.current) setPending(false);
         return "cancelled";
       }
+      if (persist && context.current.remote?.cloud && context.current.remote.saveName) {
+        const stored = await context.current.remote.saveName(next.museumName);
+        if (!stored) { if (model !== active.current?.gltf) dispose(model); setPending(false); return "cloud-error"; }
+        if (token !== generation.current || savingRoom !== context.current.roomId) {
+          if (model !== active.current?.gltf) dispose(model);
+          if (token === generation.current) setPending(false);
+          return "cancelled";
+        }
+      }
       // Commit all fields only after the requested character is ready.
       if (model !== active.current?.gltf) {
         active.current = { id: next.characterId, gltf: model };
         setLoaded(active.current);
       }
-      if (persist && savingRoom === "101") names.current[savingRoom] = next.museumName;
+      if (persist && !context.current.remote?.cloud && savingRoom === "101") names.current[savingRoom] = next.museumName;
       setSettings(next);
       let stored = true;
       if (persist) {
-        try { stored = writeSettings(localStorage, next, savingRoom ?? ""); } catch { stored = false; }
+        try { stored = writeSettings(localStorage, next, context.current.remote?.cloud ? "" : savingRoom ?? ""); } catch { stored = false; }
       }
       setPending(false);
       return stored ? "saved" : "session-only";
@@ -73,7 +82,7 @@ export function useMuseumSettings(roomId?: string, fallbackName = defaultSetting
     }
   }, []);
   useEffect(() => {
-    try { initial.current = readSettings(localStorage, context.current.roomId ?? "", context.current.fallbackName); } catch { initial.current = defaultSettings; }
+    try { initial.current = readSettings(localStorage, context.current.remote?.cloud ? "" : context.current.roomId ?? "", context.current.fallbackName); } catch { initial.current = defaultSettings; }
     void apply(initial.current, false);
     return () => { generation.current++; };
   }, [apply]);
